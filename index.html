@@ -260,6 +260,7 @@ td,th{padding:12px 10px}
  .storage-strip a{margin-left:50px}
 }
 
+.fabbtn{position:fixed;bottom:18px;width:48px;height:48px;border-radius:50%;border:0;background:linear-gradient(135deg,#38bdf8,#14b8a6);color:#fff;font-weight:700;font-size:20px;box-shadow:0 8px 22px rgba(20,120,180,.35);cursor:pointer;z-index:40;display:grid;place-items:center;text-decoration:none;transition:transform .15s}.fabbtn:hover{transform:scale(1.08)}.fl{left:16px}.fr{right:16px;font-size:12px;background:linear-gradient(135deg,#2563eb,#38bdf8)}#mp{position:fixed;left:16px;bottom:76px;width:min(330px,calc(100vw - 32px));max-height:62vh;overflow:auto;background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:14px;box-shadow:0 18px 44px rgba(20,60,110,.22);z-index:41}#mp[hidden]{display:none}.mt{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--ln)}.mt.on b{color:var(--g)}.kx-hero{background:linear-gradient(135deg,#e0f2fe,#ccfbf1 60%,#dbeafe);border-radius:22px;padding:28px;margin-bottom:18px;color:#0f2a43}.kx-hero h1{margin:14px 0 6px;font-size:clamp(24px,4vw,36px)}.kx-badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.kx-b{padding:14px;border-radius:16px;border:1px solid var(--ln);background:var(--sf);text-align:center}.kx-b.off{opacity:.45;filter:grayscale(1)}.kx-b i{font-style:normal;font-size:28px;display:block}
 </style>
 </head>
 <body>
@@ -334,7 +335,7 @@ async function loginView(msg){document.body.classList.remove('nocopy');
     <div class="login-layout">
       <section class="login-intro">
         <div class="eyebrow">KINETIX EDU · HỌC CHỦ ĐỘNG</div>
-        <h1>Học chắc từng phần.<br><span>Bứt phá từng kỳ thi.</span></h1>
+        <h1>Học hết sức – Thi hết mình<br><span>Điểm cao hết ý</span></h1>
         <p>Một không gian để ôn tập, luyện đề và theo dõi hành trình tiến bộ của bạn.</p>
         <div class="intro-points">
           <div><b>01</b><span>Hệ thống bài ôn tập theo môn học</span></div>
@@ -372,7 +373,7 @@ async function enter(u){
 function guard(){if(isStaff(S.user))return;S.gOff&&S.gOff();try{S.gOff=DB.watchOne('sessions',S.user.id,d=>{if(d&&S.sid&&d.sid!==S.sid)ACT.out('Tài khoản này vừa được đăng nhập ở thiết bị khác, nên phiên này đã bị đăng xuất. Bài làm dở (nếu có) vẫn được lưu để làm tiếp.')})}catch(e){}}
 FORM.setup=async(f,d)=>{const id=d.user.trim().toLowerCase();const u={id,name:d.name.trim(),role:'admin',hash:await sha(id+':'+d.pw)};await DB.put('users',id,u);enter(u)};
 FORM.login=async(f,d)=>{const id=d.user.trim().toLowerCase(),u=(await DB.list('users')).find(x=>x.id===id);if(!u||u.hash!==await sha(id+':'+d.pw))return toast('Sai tên đăng nhập hoặc mật khẩu');enter(u)};
-ACT.out=m=>{X&&X.stop&&X.stop();X=null;PR=null;S.off&&S.off();S.gOff&&S.gOff();S.gOff=null;S.nOff&&S.nOff();S.nOff=null;S.enr=null;sessionStorage.removeItem('edp_sess');sessionStorage.removeItem('edp_sid');S.user=null;loginView(typeof m==='string'?m:'')};
+ACT.out=m=>{AU.pause();const _f=document.getElementById('fab');if(_f)_f.remove();X&&X.stop&&X.stop();X=null;PR=null;S.off&&S.off();S.gOff&&S.gOff();S.gOff=null;S.nOff&&S.nOff();S.nOff=null;S.enr=null;sessionStorage.removeItem('edp_sess');sessionStorage.removeItem('edp_sid');S.user=null;loginView(typeof m==='string'?m:'')};
 
 function shell(){
   const adm=S.user.role==='admin',sub=S.user.role==='sub';document.body.classList.toggle('nocopy',!isStaff(S.user));
@@ -383,7 +384,7 @@ function shell(){
   ]]:sub?[
     ['ĐIỀU HÀNH',[['live','Giám sát & thống kê','◷'],['notices','Thông báo','♢'],['acc','Tài khoản','◉']]]
   ]:[
-    ['KHÔNG GIAN HỌC TẬP',[['cat','Bài ôn luyện','▤'],['my','Bài tập của tôi','▣'],['docs','Thư viện tài liệu','▧'],['hist','Kết quả học tập','◷']]],
+    ['KHÔNG GIAN HỌC TẬP',[['home','Trang chủ','⌂'],['kho','Kho môn học','◫'],['cat','Bài ôn luyện','▤'],['my','Bài tập của tôi','▣'],['docs','Thư viện tài liệu','▧'],['hist','Kết quả học tập','◷']]],
     ['CÁ NHÂN',[['notices','Thông báo','♢'],['acc','Tài khoản','◉']]]
   ];
   const flat=groups.flatMap(g=>g[1]);
@@ -411,7 +412,7 @@ function shell(){
   document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&$('#globalNavSearch')){e.preventDefault();$('#globalNavSearch').focus()}});
   theme(document.documentElement.dataset.t||'light');
   if(!adm&&!sub)loadEnr().then(()=>{S.nOff&&S.nOff();S.nOff=DB.watch('notices',l=>{S.nl=l;updBadge(l)})});
-  go(adm?'home':sub?'live':'cat');const pc=sessionStorage.getItem('edp_pcode');if(pc){sessionStorage.removeItem('edp_pcode');if(adm||sub)toast('Tài khoản quản trị không dùng mã kích hoạt');else redeem(pc).then(()=>go('my'))}
+  go(adm?'home':sub?'live':'home');fab();const pc=sessionStorage.getItem('edp_pcode');if(pc){sessionStorage.removeItem('edp_pcode');if(adm||sub)toast('Tài khoản quản trị không dùng mã kích hoạt');else redeem(pc).then(()=>go('my'))}
 }
 const showErr=e=>{const c=String(e&&(e.code||e.message)||'lỗi không rõ');if($('#main'))$('#main').innerHTML=`<div class="card bad"><h3>Không tải được trang này</h3><p>Chi tiết: <code>${esc(c)}</code></p>${/permission|insufficient/i.test(c)?'<p>Firestore Rules đang chặn việc đọc hoặc ghi dữ liệu. Hãy vào Cài đặt, mục <b>Firestore Rules</b> để sao chép bộ Rules đầy đủ (gồm cả <code>docs</code> và <code>docfiles</code> của tab Tài liệu), dán vào Firebase Console, bấm Publish rồi tải lại trang.</p>':''}</div>`};
 addEventListener('unhandledrejection',e=>toast('Lỗi: '+String(e.reason&&(e.reason.code||e.reason.message)||e.reason)));
@@ -872,14 +873,14 @@ const brand=()=>{const n=SITE.name||'Kinetix Edu',i=n.lastIndexOf(' ');return(SI
 const refBrand=()=>{const b=document.querySelector('aside .brand');if(b)b.innerHTML=brand()+badge()};
 function siteLive(f){const e=f.elements;applySite({...SITE,color:e.color.value,font:e.font.value,rad:+e.rad.value,name:e.name.value,ov:+e.ov.value})}
 const siteForm=()=>`<form class="card" data-f="site"><h3>Giao diện web</h3><p class="mu sm">Thay đổi áp dụng cho mọi người dùng (lưu trên Firestore). Bạn xem trước ngay khi chọn, bấm Lưu để giữ lại.</p>
-  <div class="fg"><div><label>Tên hiển thị</label><input name="name" value="${esc(SITE.name||'Kinetix Edu')}"></div><div><label>Kiểu chữ</label><select name="font">${Object.entries(FONTS).map(([n,v])=>`<option value="${esc(v)}" ${(SITE.font||FONTS['Plus Jakarta Sans'])===v?'selected':''}>${n}</option>`).join('')}</select></div><div><label>Độ bo góc</label><select name="rad">${[[4,'Vuông vức'],[10,'Vừa'],[18,'Tròn']].map(([v,n])=>`<option value="${v}" ${(SITE.rad??10)==v?'selected':''}>${n}</option>`).join('')}</select></div><div><label>Logo (hiện trên web và làm biểu tượng tab/ứng dụng)</label><input name="logo" type="file" accept="image/*"></div><div><label>Hình nền (tùy chọn)</label><input name="bgi" type="file" accept="image/*"></div><div><label>Độ phủ lên hình nền</label><select name="ov">${[[20,'Nhẹ (thấy rõ ảnh)'],[45,'Vừa'],[70,'Đậm (dễ đọc chữ)']].map(([v,n])=>`<option value="${v}" ${(SITE.ov??45)==v?'selected':''}>${n}</option>`).join('')}</select></div></div>
+  <div class="fg"><div><label>Tên hiển thị</label><input name="name" value="${esc(SITE.name||'Kinetix Edu')}"></div><div><label>Số Zalo hỗ trợ học viên</label><input name="zalo" value="${esc(SITE.zalo||'')}" placeholder="0912345678" inputmode="numeric"></div><div><label>Kiểu chữ</label><select name="font">${Object.entries(FONTS).map(([n,v])=>`<option value="${esc(v)}" ${(SITE.font||FONTS['Plus Jakarta Sans'])===v?'selected':''}>${n}</option>`).join('')}</select></div><div><label>Độ bo góc</label><select name="rad">${[[4,'Vuông vức'],[10,'Vừa'],[18,'Tròn']].map(([v,n])=>`<option value="${v}" ${(SITE.rad??10)==v?'selected':''}>${n}</option>`).join('')}</select></div><div><label>Logo (hiện trên web và làm biểu tượng tab/ứng dụng)</label><input name="logo" type="file" accept="image/*"></div><div><label>Hình nền (tùy chọn)</label><input name="bgi" type="file" accept="image/*"></div><div><label>Độ phủ lên hình nền</label><select name="ov">${[[20,'Nhẹ (thấy rõ ảnh)'],[45,'Vừa'],[70,'Đậm (dễ đọc chữ)']].map(([v,n])=>`<option value="${v}" ${(SITE.ov??45)==v?'selected':''}>${n}</option>`).join('')}</select></div></div>
   <div style="margin-bottom:12px"><label>Màu chủ đạo</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${PRESET.map(c=>`<button type="button" class="ab" style="background:${c};border-color:${c}" data-act="pick" data-c="${c}" aria-label="Màu ${c}"></button>`).join('')}<input type="color" name="color" value="${SITE.color||'#10B981'}" style="width:48px;height:36px;padding:2px"></div></div>
   <label style="display:flex;gap:6px;align-items:center;color:var(--tx);margin-bottom:12px"><input type="checkbox" name="rmlogo" style="width:auto"> Xóa logo hiện có</label>
   <label style="display:flex;gap:6px;align-items:center;color:var(--tx);margin-bottom:12px"><input type="checkbox" name="rmbg" style="width:auto"> Xóa hình nền hiện có</label>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn">Lưu giao diện</button><button type="button" class="btn o" data-act="siteoff">Khôi phục mặc định</button></div></form>`;
 ACT.pick=d=>{const f=document.querySelector('form[data-f=site]');f.elements.color.value=d.c;siteLive(f)};
 FORM.site=async(f,d)=>{let logo=SITE.logo||'',bgi=SITE.bgi||'';if(d.rmlogo)logo='';if(d.rmbg)bgi='';if(d.bgi&&d.bgi.size){try{bgi=await fitImg(d.bgi,1280)}catch(e){return toast('Không đọc được hình nền hoặc ảnh quá lớn, hãy chọn ảnh nhỏ hơn')}}if(d.logo&&d.logo.size){try{logo=await fitImg(d.logo,200,'png')}catch(e){return toast('Không đọc được logo hoặc logo quá lớn')}}
-  SITE={name:d.name.trim()||'Kinetix Edu',color:d.color,font:d.font,rad:+d.rad,logo,bgi,ov:+d.ov};await DB.put('settings','site',SITE);applySite();refBrand();toast('Đã lưu giao diện');go('set')};
+  SITE={name:d.name.trim()||'Kinetix Edu',color:d.color,font:d.font,rad:+d.rad,logo,bgi,ov:+d.ov,zalo:(d.zalo||'').replace(/\D/g,'')};await DB.put('settings','site',SITE);applySite();refBrand();toast('Đã lưu giao diện');go('set')};
 ACT.siteoff=async()=>{await DB.del('settings','site');SITE={};applySite();refBrand();toast('Đã khôi phục giao diện mặc định');go('set')};
 
 /* ---- Khu vực học viên ---- */
@@ -931,6 +932,31 @@ FORM.fb=(f,d)=>{let c;try{c=parseCfg(d.cfg);if(!c.apiKey||!c.projectId)throw 0}c
 ACT.ping=async()=>{const t=Date.now();try{await DB.list('users');toast(PID?`Đã kết nối Firestore (${PID}), phản hồi ${Date.now()-t} ms`:'Đang ở chế độ cục bộ, chưa liên kết cloud')}catch(e){toast('Lỗi kết nối: '+(e.code||e.message))}};
 ACT.fboff=()=>{localStorage.removeItem('edp_fbcfg');location.reload()};
 
+/* ===== Trang chủ học viên, Kho môn học, Nhạc nền, Zalo ===== */
+VIEWS.kho=async()=>{await VIEWS.cat();const h=document.querySelector('#main h1');if(h)h.textContent='Kho môn học'};
+const _homeAdm=VIEWS.home;
+VIEWS.home=async()=>{if(isStaff(S.user))return _homeAdm();
+  const at=(await DB.list('attempts')).filter(a=>a.user===S.user.id&&a.status==='done'),days=new Set(at.map(a=>new Date(a.end||a.start).toDateString()));let st=0,d=new Date();if(!days.has(d.toDateString()))d.setDate(d.getDate()-1);while(days.has(d.toDateString())){st++;d.setDate(d.getDate()-1)}
+  const avg=at.length?(at.reduce((s,a)=>s+(a.score||0),0)/at.length).toFixed(1):'–',best=at.reduce((m,a)=>Math.max(m,a.score||0),0),
+  B=[['🚀','Khởi động','Hoàn thành bài đầu tiên',at.length>=1],['📚','Chăm chỉ','Hoàn thành 10 bài',at.length>=10],['🔥','Chuỗi 3 ngày','Học liên tiếp 3 ngày',st>=3],['⚡','Chuỗi 7 ngày','Học liên tiếp 7 ngày',st>=7],['⭐','Điểm 8+','Đạt từ 8 điểm',best>=8],['🏆','Điểm tuyệt đối','Đạt 10 điểm',best>=10]],got=B.filter(x=>x[3]).length;
+  $('#main').innerHTML=`<section class="kx-hero"><div class="brand">${brand()}</div><h1>Học hết sức – Thi hết mình – Điểm cao hết ý</h1><p>Chào ${esc(S.user.name||'bạn')}, hôm nay mình ôn tiếp nhé!</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="go" data-v="my">Bắt đầu học</button><button class="btn o" data-act="go" data-v="kho">Khám phá khóa học</button></div></section>
+  <div class="stats dashboard-stats">${[['Bài đã hoàn thành',at.length,'▣'],['Điểm trung bình',avg,'◎'],['Chuỗi ngày làm đề',st+' ngày','🔥'],['Điểm cao nhất',at.length?best:'–','★']].map(([a,b,ic])=>`<div class="card st stat-card blue"><div class="stat-top"><span>${a}</span><i>${ic}</i></div><div class="n">${b}</div></div>`).join('')}</div>
+  <div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Huy hiệu của bạn</h2><span class="mu sm">${got}/${B.length}</span></div><div class="kx-badges">${B.map(([i,n,t,o])=>`<div class="kx-b ${o?'':'off'}"><i>${i}</i><b>${n}</b><div class="mu sm">${t}</div></div>`).join('')}</div></div>`};
+const AU=new Audio();let MT=[],MI=-1;
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('kx_music',1);r.onupgradeneeded=()=>r.result.createObjectStore('t',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idbAll=async()=>{try{const d=await idb();return await new Promise(ok=>{const q=d.transaction('t').objectStore('t').getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})}catch(e){return[]}};
+const idbPut=async o=>{const d=await idb();return new Promise((ok,no)=>{const q=d.transaction('t','readwrite').objectStore('t').put(o);q.onsuccess=ok;q.onerror=()=>no(q.error)})};
+const idbDel=async id=>{const d=await idb();return new Promise(ok=>{const q=d.transaction('t','readwrite').objectStore('t').delete(id);q.onsuccess=ok})};
+function mplay(i){const t=MT[i];if(!t)return;MI=i;if(AU.dataset.u)URL.revokeObjectURL(AU.dataset.u);const u=URL.createObjectURL(t.blob);AU.dataset.u=u;AU.src=u;AU.play().catch(()=>{});mdraw()}
+AU.onended=()=>{if(MT.length)mplay((MI+1)%MT.length)};AU.onplay=AU.onpause=()=>mdraw();
+function mdraw(){const m=document.getElementById('mp');if(!m)return;m.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>♪ Nhạc nền</b><span class="mu sm">${MT.length}/20 bài</span></div><div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn o sm" data-act="mprev" aria-label="Bài trước">⏮</button><button class="btn sm" data-act="mpp">${AU.paused?'▶ Phát':'⏸ Tạm dừng'}</button><button class="btn o sm" data-act="mnext" aria-label="Bài sau">⏭</button></div>${MT.length?MT.map((t,i)=>`<div class="mt ${i===MI?'on':''}"><button class="btn o sm" data-act="mpick" data-i="${i}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(t.name)}</b></button><button class="btn r sm" data-act="mdel" data-i="${i}" aria-label="Xóa bài">✕</button></div>`).join(''):'<p class="mu sm">Chưa có bài nào. Hãy tải nhạc từ máy của bạn lên.</p>'}<label class="btn o sm" style="display:block;text-align:center;margin-top:10px;cursor:pointer">＋ Tải nhạc từ máy<input type="file" accept="audio/*" multiple hidden onchange="ACT.mup(this)"></label>`}
+ACT.mtoggle=()=>{const m=document.getElementById('mp');if(m)m.hidden=!m.hidden};
+ACT.mpick=d=>mplay(+d.i);ACT.mpp=()=>{if(MI<0&&MT.length)return mplay(0);AU.paused?AU.play().catch(()=>{}):AU.pause()};
+ACT.mnext=()=>MT.length&&mplay((MI+1)%MT.length);ACT.mprev=()=>MT.length&&mplay((MI-1+MT.length)%MT.length);
+ACT.mdel=async d=>{const i=+d.i,t=MT[i];if(!t)return;await idbDel(t.id);if(i===MI){AU.pause();MI=-1}else if(i<MI)MI--;MT.splice(i,1);mdraw()};
+ACT.mup=async el=>{let n=0;for(const f of el.files){if(MT.length>=20){toast('Tối đa 20 bài, hãy xóa bớt trước khi thêm');break}if(!/^audio\//.test(f.type)){toast('Bỏ qua tệp không phải âm thanh: '+f.name);continue}if(f.size>20971520){toast('Tệp quá lớn (tối đa 20 MB): '+f.name);continue}try{const o={id:uid(),name:f.name.replace(/\.[^.]+$/,''),blob:f,at:Date.now()};await idbPut(o);MT.push(o);n++}catch(e){toast('Không lưu được: '+f.name)}}el.value='';mdraw();if(n)toast('Đã thêm '+n+' bài')};
+ACT.zalo=()=>SITE.zalo?window.open('https://zalo.me/'+encodeURIComponent(SITE.zalo),'_blank','noopener'):toast('Quản trị viên chưa cài số Zalo hỗ trợ');
+function fab(){const o=document.getElementById('fab');if(o)o.remove();if(isStaff(S.user))return;const d=document.createElement('div');d.id='fab';d.innerHTML='<button class="fabbtn fl" data-act="mtoggle" title="Nhạc nền" aria-label="Nhạc nền">♪</button><div id="mp" hidden></div><button class="fabbtn fr" data-act="zalo" title="Liên hệ qua Zalo" aria-label="Liên hệ qua Zalo">Zalo</button>';document.body.append(d);idbAll().then(a=>{MT=a.sort((x,y)=>x.at-y.at);mdraw()})}
 boot();
 </script>
 </body>
