@@ -392,6 +392,8 @@ html{scroll-padding-top:96px}
 @keyframes ixl{to{background-position:-200% 0}}
 .ix-act{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 @media(max-width:700px){.ix{padding:20px}.ix-cols{grid-template-columns:1fr}.ix-row{grid-template-columns:1fr 48px}.ix-row .ix-bar{grid-column:1/-1;order:3}}
+
+.ks-special{border-color:color-mix(in srgb,#f97316 38%,var(--ln));background:linear-gradient(135deg,color-mix(in srgb,#f97316 8%,var(--sf)),var(--sf) 65%)}
 </style>
 </head>
 <body>
@@ -1110,7 +1112,7 @@ const smd=(c,on,inner,num)=>`<div class="md ${c} sp ${on?'on':'off'}">${inner}${
 function showHTML(md,cs,title,ats,ls,qs){const by={};md.forEach(m=>{const o=by[m.courseId]=by[m.courseId]||{};if(m.count>0&&(!o[m.count]||o[m.count].at<m.at))o[m.count]=m});
   const sl=(on,inner,lab,cls,num)=>`<div style="text-align:center">${smd(cls,on,inner,num)}<div class="mu sm" style="margin-top:6px">${lab}</div></div>`;
   const cards=cs.map(c=>{const o=by[c.id]||{},ac=(ats||[]).filter(a=>a.courseId===c.id),lq=(ls||[]).filter(l=>l.courseId===c.id&&(qs||[]).some(q=>q.lessonId===l.id)).map(l=>l.id),sp=spec(ac,lq),n=Object.keys(o).length+[sp.best>=7,sp.best>=14,sp.best>=30,sp.hi,sp.master].filter(Boolean).length;
-    return`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h2 style="margin:0">${esc(c.name)}</h2><span class="mu sm">${n}/8 huy chương · chuỗi dài nhất ${sp.best} ngày</span></div><div class="ks-row">${[1,2,3].map(t=>`<div style="text-align:center">${mdl(t,!!o[t])}<div class="mu sm">${['','Đồng','Bạc','Vàng'][t]}${o[t]?' · '+new Date(o[t].at).toLocaleDateString('vi-VN'):''}</div></div>`).join('')}</div><div class="mu sm" style="margin:14px 0 6px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">Huy chương đặc biệt</div><div class="ks-row">${[7,14,30].map(d=>sl(sp.best>=d,FLAME,'Đặc biệt '+d+' ngày','fire',d)).join('')}${sl(sp.hi,'<span style="font-size:38px">🏆</span>','Thành tích cao','hi')}${sl(sp.master,GEMSTAR,'Master','master')}</div></div>`}).join('');
+    return`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h2 style="margin:0">${esc(c.name)}</h2><span class="mu sm">${n}/8 huy chương</span></div><div class="ks-row">${[1,2,3].map(t=>`<div style="text-align:center">${mdl(t,!!o[t])}<div class="mu sm">${['','Đồng','Bạc','Vàng'][t]}${o[t]?' · '+new Date(o[t].at).toLocaleDateString('vi-VN'):''}</div></div>`).join('')}</div><div class="ks-row">${sl(sp.hi,'<span style="font-size:38px">🏆</span>','Thành tích cao','hi')}${sl(sp.master,GEMSTAR,'Master','master')}</div></div><div class="card ks-special"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h2 style="margin:0">🔥 Huy chương đặc biệt</h2><span class="mu sm">${esc(c.name)} · ${[7,14,30].filter(d=>sp.best>=d).length}/3 · chuỗi dài nhất ${sp.best} ngày</span></div><p class="mu sm" style="margin:6px 0 0">Học liên tiếp nhiều ngày để mở khóa từng huy chương.</p><div class="ks-row">${[7,14,30].map(d=>sl(sp.best>=d,FLAME,'Chuỗi '+d+' ngày','fire',d)).join('')}</div></div>`}).join('');
   return`<section class="kx-show"><div><span class="eyebrow">THÀNH TÍCH</span><h1>${title}</h1></div><div class="ks-float">${mdl(3,1)}${mdl(2,1)}${mdl(1,1)}</div></section>${cards||'<div class="card mu">Chưa có bài ôn nào.</div>'}`}
 VIEWS.show=async()=>{const who=S.su||S.user.id,me=who===S.user.id;S.su=null;const[us,md,cs,atx,lsx,qsx]=await Promise.all(['users','medals','courses','attempts','lessons','questions'].map(x=>DB.list(x))),u=us.find(x=>x.id===who)||S.user;$('#main').innerHTML=showHTML(md.filter(m=>m.user===who),cs,me?'Tủ huy hiệu':'Tủ huy hiệu của '+esc(u.name),atx.filter(a=>a.user===who),lsx,qsx)+'<div style="margin-top:14px"><button class="btn o" data-act="go" data-v="rank">Quay lại bảng xếp hạng</button></div>'};
 const _acc=VIEWS.acc;
@@ -1192,11 +1194,10 @@ ${nodes}
 </svg>`}
 
 const _course=VIEWS.course;
-VIEWS.course=async()=>{
-  window.scrollTo({top:0,left:0,behavior:'instant'});
+async function kxCourseBuild(pre){
   await _course();const m=$('#main');if(!m||S.v!=='course')return;
   window.scrollTo({top:0,left:0,behavior:'instant'});
-  const[cs,ls,qs,at,md]=await Promise.all(['courses','lessons','questions','attempts','medals'].map(x=>DB.list(x))),c=cs.find(x=>x.id===S.cid);
+  const[cs,ls,qs,at,md]=await pre,c=cs.find(x=>x.id===S.cid);
   if(!c||S.v!=='course'||S.cid!==c.id)return;
   /* gỡ phần đầu cũ (nút quay lại + ảnh bìa nhỏ + tiêu đề) và tiêu đề "Bài học" cũ */
   [...m.children].slice(0,2).forEach(x=>x.remove());
@@ -1227,6 +1228,13 @@ VIEWS.course=async()=>{
 <h2 id="kc-list" class="kc-lh">Danh sách bài học</h2>`);
   const hero=$('#kxHero');
   if(hero&&!matchMedia('(prefers-reduced-motion:reduce)').matches)hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();hero.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5).toFixed(3));hero.style.setProperty('--my',((e.clientY-r.top)/r.height-.5).toFixed(3))});
+}
+VIEWS.course=async()=>{
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+  const m0=$('#main');if(m0){m0.style.transition='none';m0.style.opacity='0'}
+  const pre=Promise.all(['courses','lessons','questions','attempts','medals'].map(x=>DB.list(x)));
+  try{await kxCourseBuild(pre)}
+  finally{const m=$('#main');if(m){void m.offsetWidth;m.style.transition='opacity .4s ease';m.style.opacity='';setTimeout(()=>{m.style.transition=''},500)}}
 };
 ACT.kprac=d=>ACT.prac({c:d.c});
 ACT.kmode=d=>{
