@@ -394,6 +394,45 @@ html{scroll-padding-top:96px}
 @media(max-width:700px){.ix{padding:20px}.ix-cols{grid-template-columns:1fr}.ix-row{grid-template-columns:1fr 48px}.ix-row .ix-bar{grid-column:1/-1;order:3}}
 
 .ks-special{border-color:color-mix(in srgb,#f97316 38%,var(--ln));background:linear-gradient(135deg,color-mix(in srgb,#f97316 8%,var(--sf)),var(--sf) 65%)}
+
+/* --- Kết quả bài làm: xanh = đúng, đỏ = sai --- */
+.rv-sum{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.rv-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:99px;font-weight:800;font-size:13px;border:1px solid}
+.rv-chip.s-ok{color:#10b981;background:rgba(16,185,129,.13);border-color:rgba(16,185,129,.45)}
+.rv-chip.s-bad{color:#ef4444;background:rgba(239,68,68,.13);border-color:rgba(239,68,68,.45)}
+.rv-chip.s-part{color:#f59e0b;background:rgba(245,158,11,.13);border-color:rgba(245,158,11,.45)}
+.rv-chip.s-skip{color:var(--mu);background:var(--surface-soft);border-color:var(--ln)}
+.rv-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.rv-n{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:13px;cursor:pointer;border:1.5px solid;transition:transform .15s}
+.rv-n:hover{transform:translateY(-2px)}
+.rv-n.s-ok{color:#10b981;background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.55)}
+.rv-n.s-bad{color:#fff;background:#ef4444;border-color:#ef4444}
+.rv-n.s-part{color:#f59e0b;background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.6)}
+.rv-n.s-skip{color:var(--mu);background:var(--surface-soft);border-color:var(--ln)}
+.rv-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 4px}
+.rv-q{border-left:6px solid var(--ln);scroll-margin-top:100px}
+.rv-q.s-ok{border-left-color:#10b981;background:color-mix(in srgb,#10b981 5%,var(--sf))}
+.rv-q.s-bad{border-left-color:#ef4444;background:color-mix(in srgb,#ef4444 7%,var(--sf))}
+.rv-q.s-part{border-left-color:#f59e0b;background:color-mix(in srgb,#f59e0b 7%,var(--sf))}
+.rv-q.s-skip{border-left-color:var(--mu)}
+.rv-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.rv-pill{font-size:12px;font-weight:800;padding:4px 11px;border-radius:99px}
+.s-ok>.rv-h .rv-pill{background:#10b981;color:#fff}.s-bad>.rv-h .rv-pill{background:#ef4444;color:#fff}.s-part>.rv-h .rv-pill{background:#f59e0b;color:#2a1a00}.s-skip>.rv-h .rv-pill{background:var(--ln);color:var(--tx)}
+.rv-o{display:flex;gap:10px;align-items:center;padding:10px 13px;border-radius:12px;border:1px solid var(--ln);margin:7px 0;font-size:14px;background:var(--sf)}
+.rv-o>b{flex:none}
+.rv-o.ok{border-color:#10b981;background:rgba(16,185,129,.15)}
+.rv-o.bad{border-color:#ef4444;background:rgba(239,68,68,.14)}
+.rv-t{margin-left:auto;font-size:12px;font-weight:800;white-space:nowrap;padding-left:8px}
+.rv-o.ok .rv-t{color:#10b981}.rv-o.bad .rv-t{color:#ef4444}
+.rv-ex{margin-top:10px;padding:11px 14px;border-radius:12px;background:var(--surface-soft);font-size:13.5px;white-space:pre-wrap}
+.rv-onlybad .rv-q.s-ok{display:none}
+.rv-flash{animation:rvf 1.4s ease}
+@keyframes rvf{0%,60%{box-shadow:0 0 0 4px rgba(239,68,68,.45)}100%{box-shadow:0 0 0 0 transparent}}
+tr.rv-row.s-ok td{background:rgba(16,185,129,.12)}
+tr.rv-row.s-bad td{background:rgba(239,68,68,.14);font-weight:700}
+.rv-onlybad tr.rv-row.s-ok{display:none}
+.opt.ok2{border-color:#10b981;background:rgba(16,185,129,.18)}.opt.bad2{border-color:#ef4444;background:rgba(239,68,68,.16)}
+.opt.ok2::after{content:'✓';margin-left:auto;font-weight:900;color:#10b981}.opt.bad2::after{content:'✗';margin-left:auto;font-weight:900;color:#ef4444}
 </style>
 </head>
 <body>
@@ -1410,6 +1449,39 @@ function cxMsgs(force){const b=$('#cxm');if(!b||!CH.t)return;const ms=CH.all.fil
   if(lu&&lu.at>chSeen('a',CH.t)){localStorage.setItem(chSeenK('a',CH.t),lu.at);cxBadge()}}
 ACT.chdel=async d=>{if(S.user.role!=='admin')return;if(!confirm('Xóa toàn bộ cuộc trò chuyện này?'))return;
   try{await Promise.all(CH.all.filter(m=>m.thread===d.t).map(m=>DB.del('chatmsgs',m.id)));await DB.del('chats',d.t);toast('Đã xóa cuộc trò chuyện');ACT.chback()}catch(e){toast('Không xóa được: '+(e.code||e.message))}};
+
+/* ---------- 4. Kết quả bài làm: đúng = xanh, sai = đỏ, dễ tìm câu sai ---------- */
+const rvLbl={ok:'Đúng',bad:'Sai',part:'Đúng một phần',skip:'Chưa trả lời'},rvIco={ok:'✓',bad:'✗',part:'◐',skip:'–'};
+const rvChips=c=>`<div class="rv-sum"><span class="rv-chip s-ok">✓ Đúng ${c.ok}</span><span class="rv-chip s-bad">✗ Sai ${c.bad}</span>${c.part?`<span class="rv-chip s-part">◐ Một phần ${c.part}</span>`:''}${c.skip?`<span class="rv-chip s-skip">– Bỏ trống ${c.skip}</span>`:''}</div>`;
+result=function(A,fresh){
+  S.off&&S.off();
+  const st=A.qs.map(q=>{const a=A.ans[q.id],g=grade(q,a),has=isAns(q,a);return{q,a,g,k:g==1?'ok':!has?'skip':g>0?'part':'bad'}}),
+    c={ok:0,bad:0,part:0,skip:0};st.forEach(x=>c[x.k]++);
+  const back=fresh&&S.user.role!=='admin'?'course':S.user.role==='admin'?'live':'hist',
+    tf=v=>v==null?'—':v?'Đúng':'Sai';
+  const body=st.map(({q,a,k},i)=>{
+    let opts='';
+    if(q.part==1)opts=q.opts.map((o,j)=>{const right=j===q.ans,mine=a===j;return`<div class="rv-o ${right?'ok':mine?'bad':''}"><b>${'ABCD'[j]}.</b><span>${esc(o)}</span><span class="rv-t">${right&&mine?'✓ Bạn chọn đúng':right?'✓ Đáp án đúng':mine?'✗ Bạn chọn':''}</span></div>`}).join('');
+    else if(q.part==2)opts=q.opts.map((o,j)=>{const mine=a&&a[j],ok=mine===q.ans[j];return`<div class="rv-o ${ok?'ok':mine==null?'':'bad'}"><b>${'abcd'[j]})</b><span>${esc(o)}</span><span class="rv-t">Bạn: ${tf(mine)} · Đáp án: ${tf(q.ans[j])} ${ok?'✓':mine==null?'':'✗'}</span></div>`}).join('');
+    else opts=`<div class="rv-o ${k==='ok'?'ok':k==='skip'?'':'bad'}"><b>Bạn trả lời</b><span>${esc(fa(q,a))}</span><span class="rv-t">${k==='ok'?'✓':k==='skip'?'':'✗'}</span></div>${k==='ok'?'':`<div class="rv-o ok"><b>Đáp án</b><span>${esc(fc(q))}</span><span class="rv-t">✓</span></div>`}`;
+    return`<div class="card rv-q s-${k}" id="rq${i}"><div class="rv-h"><span class="mu sm">Câu ${i+1}, ${PN[q.part]}</span><span class="rv-pill">${rvIco[k]} ${rvLbl[k]}</span></div><div class="qt" style="font-size:15px">${fx(q.text)}</div>${qimg(q)}${opts}${q.exp?`<div class="rv-ex">💡 ${fx(q.exp)}</div>`:''}</div>`}).join('');
+  $('#main').innerHTML=`<h1>Kết quả: ${esc(A.courseName)}</h1><div class="card"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div class="mono" style="font-size:38px;color:var(--g)">${A.score}/10</div><span class="mu">Đã trả lời ${A.answered}/${A.qs.length} câu</span><button class="btn o sm" data-act="go" data-v="${back}">${fresh&&S.user.role!=='admin'?'Quay lại bài ôn tập':'Quay lại'}</button></div>${rvChips(c)}
+<div class="rv-nav" role="navigation" aria-label="Danh sách câu">${st.map((x,i)=>`<a class="rv-n s-${x.k}" data-act="rvgo" data-i="${i}" title="Câu ${i+1}: ${rvLbl[x.k]}">${i+1}</a>`).join('')}</div>
+${c.bad+c.part+c.skip?`<div class="rv-bar"><button class="btn o sm" data-act="rvf" id="rvfb">Chỉ hiện câu chưa đúng (${c.bad+c.part+c.skip})</button></div>`:''}</div><div id="rvl">${body}</div>`;
+};
+ACT.rvgo=d=>{const e=document.getElementById('rq'+d.i);if(!e)return;const l=$('#rvl');if(l)l.classList.remove('rv-onlybad');e.scrollIntoView({behavior:'smooth',block:'center'});e.classList.remove('rv-flash');void e.offsetWidth;e.classList.add('rv-flash')};
+ACT.rvf=()=>{const l=$('#rvl'),b=$('#rvfb');if(!l||!b)return;if(!b.dataset.t)b.dataset.t=b.textContent;const on=l.classList.toggle('rv-onlybad');b.textContent=on?'Hiện tất cả câu':b.dataset.t};
+/* Bài dạng bảng đáp án: tô màu từng dòng, thêm tóm tắt và bộ lọc */
+const _resultSheet=resultSheet;
+resultSheet=function(A,fresh){
+  _resultSheet(A,fresh);
+  const m=$('#main'),tb=m&&m.querySelector('table');if(!tb)return;
+  const c={ok:0,bad:0,part:0,skip:0};
+  tb.querySelectorAll('tr').forEach(tr=>{if(tr.querySelector('.tag.g')){tr.classList.add('rv-row','s-ok');c.ok++}else if(tr.querySelector('.tag.r')){tr.classList.add('rv-row','s-bad');c.bad++}});
+  const first=m.querySelector('.card');
+  if(first)first.insertAdjacentHTML('beforeend',rvChips(c)+(c.bad?`<div class="rv-bar"><button class="btn o sm" data-act="rvf" id="rvfb">Chỉ hiện câu sai (${c.bad})</button></div>`:''));
+  tb.closest('.card').id='rvl';
+};
 
 boot();
 </script>
