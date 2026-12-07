@@ -522,7 +522,7 @@ async function boot(){
   try{SITE=(await DB.get('settings','site'))||{}}catch(e){}applySite();try{AICFG=(await DB.get('settings','ai'))||{}}catch(e){}
   const me=sessionStorage.getItem('edp_sess');
   if(me){const u=(await DB.list('users')).find(x=>x.id===me);if(u){S.user=u;
-    if(!isStaff(u)){S.sid=sessionStorage.getItem('edp_sid');let bad=!S.sid;try{const d=await DB.get('sessions',u.id);if(d&&d.sid!==S.sid)bad=true}catch(e){}
+    if(!isStaff(u)){S.sid=sessionStorage.getItem('edp_sid');let bad=!S.sid;try{const rr=await kxDevEnsure(u);if(!rr.ok)bad=true;else{const sk=u.id+'_'+(rr.type||kxDevType()),d=await DB.get('sessions',sk);if(d&&d.sid!==S.sid)bad=true;else if(!d&&!rr.err)await DB.put('sessions',sk,{user:u.id,sid:S.sid,type:rr.type,ip:await getIP(),ua:navigator.userAgent.slice(0,160),at:Date.now()})}}catch(e){}
       if(bad){S.user=null;sessionStorage.removeItem('edp_sess');return loginView('Tài khoản này đang được dùng ở thiết bị khác hoặc phiên đã hết hạn. Hãy đăng nhập lại.')}}
     shell();guard();return}}
   loginView(sessionStorage.getItem('edp_pcode')?'Đăng nhập để kích hoạt mã từ liên kết của bạn.':undefined);
@@ -711,7 +711,7 @@ const RULES=`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /{coll}/{doc} {
-      allow read, write: if coll in ['users','courses','lessons','questions','attempts','settings','enroll','sheets','pdfs','codes','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs'];
+      allow read, write: if coll in ['users','courses','lessons','questions','attempts','settings','enroll','sheets','pdfs','codes','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs','devices'];
     }
   }
 }`;
@@ -931,10 +931,10 @@ VIEWS.ips=async()=>{
     const ips24=new Set(a.filter(l=>Date.now()-l.at<864e5).map(l=>l.ip)),all=new Set(a.map(l=>l.ip)),per={};
     let close=false;for(let i=1;i<a.length;i++)if(a[i].ip!==a[i-1].ip&&a[i].at-a[i-1].at<6e5)close=true;
     a.forEach(l=>{const o=per[l.ip]=per[l.ip]||{n:0,t:0};o.n++;o.t=Math.max(o.t,l.at)});
-    return{u,name:(us.find(x=>x.id===u)||{}).name||u,n:a.length,all,ips24,last:a[a.length-1],close,per,kicks:a.filter(l=>l.kick).length,flag:close||ips24.size>=3||a.filter(l=>l.kick).length>=2}
+    return{u,name:(us.find(x=>x.id===u)||{}).name||u,n:a.length,all,ips24,last:a[a.length-1],close,per,kicks:a.filter(l=>l.kick).length,blk:a.filter(l=>l.blocked).length,flag:close||ips24.size>=3||a.filter(l=>l.kick).length>=2||a.some(l=>l.blocked)}
   }).sort((x,y)=>y.flag-x.flag||y.last.at-x.last.at);
   $('#main').innerHTML=`<h1>Nhật ký đăng nhập</h1><div class="card mu sm">Mỗi lần học viên đăng nhập, web ghi lại địa chỉ IP. Cảnh báo xuất hiện khi một tài khoản đăng nhập từ 2 IP khác nhau trong vòng 10 phút, hoặc từ 3 IP trở lên trong 24 giờ. IP chỉ là dấu hiệu để bạn xem xét, không phải bằng chứng: học viên dùng chung wifi của trường hoặc ký túc xá sẽ có cùng IP, còn dùng 4G hoặc mạng khác thì IP đổi.</div>
-  <div class="card">${rows.length?`<table><tr><th>Học viên</th><th>Số lần</th><th>Số IP</th><th>Lần gần nhất</th><th>Cảnh báo</th><th>Chi tiết IP</th></tr>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b><div class="id mu">${esc(r.u)}</div></td><td class="mono">${r.n}</td><td class="mono">${r.all.size}</td><td class="sm">${new Date(r.last.at).toLocaleString('vi-VN')}<div class="mono mu">${esc(r.last.ip)}</div></td><td>${r.close?'<span class="tag r">2 IP trong 10 phút</span> ':''}${r.ips24.size>=3?'<span class="tag a">3 IP trở lên trong 24 giờ</span> ':''}${r.kicks>=2?`<span class="tag a">Đẩy thiết bị khác ra ${r.kicks} lần</span>`:''}${r.flag?'':'<span class="mu sm">Bình thường</span>'}</td><td><details><summary class="sm">Xem</summary>${Object.entries(r.per).map(([ip,o])=>`<div class="mono sm">${esc(ip)}: ${o.n} lần, gần nhất ${new Date(o.t).toLocaleString('vi-VN')}</div>`).join('')}</details></td></tr>`).join('')}</table>`:'<p class="mu">Chưa có lượt đăng nhập nào của học viên được ghi lại.</p>'}</div>`;
+  <div class="card">${rows.length?`<table><tr><th>Học viên</th><th>Số lần</th><th>Số IP</th><th>Lần gần nhất</th><th>Cảnh báo</th><th>Chi tiết IP</th></tr>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b><div class="id mu">${esc(r.u)}</div></td><td class="mono">${r.n}</td><td class="mono">${r.all.size}</td><td class="sm">${new Date(r.last.at).toLocaleString('vi-VN')}<div class="mono mu">${esc(r.last.ip)}</div></td><td>${r.close?'<span class="tag r">2 IP trong 10 phút</span> ':''}${r.ips24.size>=3?'<span class="tag a">3 IP trở lên trong 24 giờ</span> ':''}${r.kicks>=2?`<span class="tag a">Đẩy thiết bị khác ra ${r.kicks} lần</span>`:''}${r.blk?`<span class="tag r">Bị chặn thiết bị mới ${r.blk} lần</span> `:''}${r.flag?'':'<span class="mu sm">Bình thường</span>'}</td><td><details><summary class="sm">Xem</summary>${Object.entries(r.per).map(([ip,o])=>`<div class="mono sm">${esc(ip)}: ${o.n} lần, gần nhất ${new Date(o.t).toLocaleString('vi-VN')}</div>`).join('')}</details></td></tr>`).join('')}</table>`:'<p class="mu">Chưa có lượt đăng nhập nào của học viên được ghi lại.</p>'}</div>`;
 };
 
 /* ---- Tài khoản: đổi mật khẩu, đặt lại mật khẩu ---- */
@@ -1581,6 +1581,85 @@ async function kxMedalRun(){
 }
 const _medal=medal;
 medal=async function(A){await _medal(A);kxMedalCheck()};
+
+/* =====================================================================
+   6. Giới hạn thiết bị: mỗi học viên được 1 máy tính + 1 điện thoại
+   ===================================================================== */
+function kxDid(){
+  let d=null;try{d=localStorage.getItem('edp_did')}catch(e){}
+  if(!d){const a=new Uint8Array(16);crypto.getRandomValues(a);d=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('edp_did',d)}catch(e){}}
+  return d
+}
+function kxDevType(){
+  const ua=navigator.userAgent,t=navigator.maxTouchPoints||0,sm=Math.min(screen.width,screen.height)<=900;
+  const mobile=/Android|iPhone|iPod|iPad|Mobile|Windows Phone|BlackBerry|Opera Mini/i.test(ua)||(/Macintosh/.test(ua)&&t>1)||(navigator.userAgentData&&navigator.userAgentData.mobile)||(t>1&&sm&&!/Windows|CrOS/.test(ua));
+  return mobile?'mb':'pc'
+}
+function kxDevInfo(){
+  const ua=navigator.userAgent;
+  const br=/Edg\//.test(ua)?'Edge':/OPR\/|Opera/.test(ua)?'Opera':/Firefox|FxiOS/.test(ua)?'Firefox':/CriOS|Chrome/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'Trình duyệt';
+  const os=/Windows/.test(ua)?'Windows':/Android/.test(ua)?'Android':/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'iOS':/Mac OS X/.test(ua)?'macOS':/CrOS/.test(ua)?'ChromeOS':/Linux/.test(ua)?'Linux':'Khác';
+  return{br,os}
+}
+const KXDN={pc:'máy tính',mb:'điện thoại'};
+/* Kiểm tra / đăng ký thiết bị. Trả về {ok,type,err?}. Lỗi cơ sở dữ liệu → cho qua (không khóa nhầm học viên). */
+async function kxDevEnsure(u){
+  const did=kxDid(),ct=kxDevType(),now=Date.now();
+  let dv=null;try{dv=await DB.get('devices',u.id)}catch(e){return{ok:true,err:true,type:ct}}
+  dv=dv||{user:u.id};
+  const type=dv.pc&&dv.pc.did===did?'pc':dv.mb&&dv.mb.did===did?'mb':ct,slot=dv[type];
+  if(slot&&slot.did!==did)return{ok:false,type,slot};
+  const info=kxDevInfo();
+  dv.user=u.id;dv[type]={did,os:info.os,br:info.br,at:slot?slot.at:now,last:now};
+  try{await DB.put('devices',u.id,dv)}catch(e){return{ok:true,err:true,type}}
+  sessionStorage.setItem('edp_dt',type);S.dt=type;S.did=did;S.dvOk=true;
+  return{ok:true,type,isNew:!slot}
+}
+enter=async function(u){
+  if(isStaff(u)){S.user=u;sessionStorage.setItem('edp_sess',u.id);shell();guard();return}
+  const r=await kxDevEnsure(u);
+  if(!r.ok){
+    try{await DB.put('logins',uid(),{user:u.id,name:u.name,ip:await getIP(),ua:navigator.userAgent.slice(0,160),at:Date.now(),kick:false,blocked:true,dev:r.type})}catch(e){}
+    return loginView(`Tài khoản này đã đăng ký đủ thiết bị. Mỗi tài khoản chỉ dùng được 1 máy tính và 1 điện thoại, và ${KXDN[r.type]} đã đăng ký là ${r.slot.os} · ${r.slot.br}. Nếu bạn vừa đổi thiết bị, vui lòng liên hệ quản trị viên để được hỗ trợ.`)
+  }
+  S.user=u;sessionStorage.setItem('edp_sess',u.id);S.dt=r.type;sessionStorage.setItem('edp_dt',r.type);
+  S.sid=uid();sessionStorage.setItem('edp_sid',S.sid);let kick=false;
+  try{const key=u.id+'_'+r.type,prev=await DB.get('sessions',key),ip=await getIP();kick=!!(prev&&prev.ip!==ip&&Date.now()-prev.at<72e5);
+    await DB.put('sessions',key,{user:u.id,sid:S.sid,type:r.type,ip,ua:navigator.userAgent.slice(0,160),at:Date.now()})}
+  catch(e){toast('Chưa bật được giới hạn thiết bị, hãy báo quản trị viên kiểm tra Firestore Rules')}
+  logLogin(u,kick);
+  shell();guard()
+};
+guard=function(){
+  if(isStaff(S.user))return;S.gOff&&S.gOff();
+  const t=S.dt||sessionStorage.getItem('edp_dt')||kxDevType(),offs=[];
+  try{offs.push(DB.watchOne('sessions',S.user.id+'_'+t,d=>{if(d&&S.sid&&d.sid!==S.sid)ACT.out('Tài khoản này vừa được đăng nhập ở một '+KXDN[t]+' khác, nên phiên này đã bị đăng xuất. Bài làm dở (nếu có) vẫn được lưu để làm tiếp.')}))}catch(e){}
+  try{offs.push(DB.watchOne('devices',S.user.id,d=>{if(!S.dvOk||!S.user)return;const s=d&&d[t];if(!s||s.did!==(S.did||kxDid()))ACT.out('Thiết bị này đã được quản trị viên gỡ khỏi tài khoản. Hãy đăng nhập lại để đăng ký lại.')}))}catch(e){}
+  S.gOff=()=>offs.forEach(f=>{try{f()}catch(e){}})
+};
+/* --- Admin: xem và gỡ thiết bị của từng học viên --- */
+const _users=VIEWS.users;
+VIEWS.users=async()=>{
+  await _users();if(S.v!=='users')return;
+  let dv=[];try{dv=await DB.list('devices')}catch(e){}
+  const tb=$('#main table');if(!tb)return;const by={};dv.forEach(d=>by[d.id||d.user]=d);
+  const fm=t=>new Date(t).toLocaleDateString('vi-VN');
+  tb.querySelectorAll('tr').forEach((tr,i)=>{
+    const c3=tr.children[3];if(!c3)return;
+    if(i===0){c3.insertAdjacentHTML('afterend','<th>Thiết bị đã đăng ký</th>');return}
+    const id=tr.children[1].textContent.trim();
+    if(!c3.querySelector('select')){c3.insertAdjacentHTML('afterend','<td class="mu">–</td>');return}
+    const d=by[id]||{},one=(t,ic)=>d[t]?`<div class="sm" style="margin:2px 0">${ic} ${esc(d[t].os)} · ${esc(d[t].br)} <span class="mu">· đăng ký ${fm(d[t].at)} · dùng ${fm(d[t].last)}</span> <button class="btn r sm" data-act="devrm" data-u="${esc(id)}" data-s="${t}">Gỡ</button></div>`:`<div class="mu sm" style="margin:2px 0">${ic} chưa đăng ký ${KXDN[t]}</div>`;
+    c3.insertAdjacentHTML('afterend',`<td style="min-width:240px">${one('pc','🖥')}${one('mb','📱')}${d.pc||d.mb?`<button class="btn o sm" style="margin-top:4px" data-act="devrm" data-u="${esc(id)}" data-s="all">Gỡ tất cả</button>`:''}</td>`)
+  })
+};
+ACT.devrm=async d=>{
+  if(!S.user||S.user.role!=='admin')return;
+  const nm=d.s==='all'?'tất cả thiết bị':KXDN[d.s];
+  if(!confirm(`Gỡ ${nm} của tài khoản ${d.u}?\nHọc viên đang dùng thiết bị đó sẽ bị đăng xuất và có thể đăng ký lại thiết bị khác.`))return;
+  try{const dv=(await DB.get('devices',d.u))||{user:d.u};if(d.s==='all'){delete dv.pc;delete dv.mb}else delete dv[d.s];await DB.put('devices',d.u,dv);toast('Đã gỡ thiết bị');go('users')}
+  catch(e){toast('Không gỡ được: '+(e.code||e.message))}
+};
 
 boot();
 </script>
