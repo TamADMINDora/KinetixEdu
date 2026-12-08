@@ -540,7 +540,7 @@ const LS={
 };
 async function fsInit(cfg){
   const V='10.12.2',a=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),f=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-  const app=a.initializeApp(cfg),db=f.getFirestore(app),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  const app=a.initializeApp(cfg),au=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`).catch(()=>null),_a0=au&&au.getAuth(app),db=f.getFirestore(app),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   return{app,get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>L(await f.getDocs(f.collection(db,c))),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),batch:async ops=>{const b=f.writeBatch(db);ops.forEach(p=>p.t==='del'?b.delete(f.doc(db,p.c,p.id)):b.set(f.doc(db,p.c,p.id),{...p.o,id:p.id}));await b.commit()},watchWhere:(c,k,v,cb)=>f.onSnapshot(f.query(f.collection(db,c),f.where(k,'==',v)),s=>cb(L(s))),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
 }
 let DB=LS,MODE='Lưu cục bộ trong trình duyệt',PID='';
@@ -869,6 +869,9 @@ service cloud.firestore {
     match /{coll}/{doc} {
       allow read, write: if coll in ['users','courses','lessons','questions','attempts','settings','enroll','sheets','pdfs','codes','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs','devices','orders','authMap','userSecrets','claims','legacyLink','gmailIndex'];
     }
+    match /diagAuth/{id} { allow read: if request.auth != null && request.auth.token.email_verified == true; }
+    match /diagLinked/{id} { allow read: if request.auth != null && exists(/databases/$(database)/documents/authMap/$(request.auth.uid)); }
+    match /diagAdmin/{id} { allow read: if request.auth != null && get(/databases/$(database)/documents/users/$(get(/databases/$(database)/documents/authMap/$(request.auth.uid)).data.legacyId)).data.role == 'admin'; }
   }
 }`;
 ACT.cprules=()=>{(navigator.clipboard?navigator.clipboard.writeText(RULES):Promise.reject()).then(()=>toast('Đã sao chép Rules'),()=>prompt('Sao chép Rules:',RULES))};
@@ -1747,9 +1750,17 @@ service cloud.firestore {
 `;
 const _set3=VIEWS.set;
 VIEWS.set=function(){const r=_set3.apply(this,arguments);
-  if(S.user&&S.user.role==='admin'&&DB.app&&$('#main'))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><h3>Bảo mật tài khoản (Firebase Authentication)</h3><p class="mu sm">Dùng khi nâng cấp bảo mật. Thứ tự: (1) mọi quản trị/phó quản trị liên kết Gmail, (2) bấm Kiểm tra, (3) Chuyển mã băm, (4) thử Rules nghiêm ngặt trong Rules Playground rồi mới Publish.</p><div id="secout" class="sm mono" style="white-space:pre-wrap;margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" data-act="secscan">Kiểm tra trạng thái</button><button class="btn" data-act="secmig">Chuyển mã băm sang khu bảo mật</button><button class="btn o" data-act="secrules">Sao chép Rules nghiêm ngặt</button></div></div>`);
+  if(S.user&&S.user.role==='admin'&&DB.app&&$('#main'))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><h3>Bảo mật tài khoản (Firebase Authentication)</h3><p class="mu sm">Dùng khi nâng cấp bảo mật. Thứ tự: (1) mọi quản trị/phó quản trị liên kết Gmail, (2) bấm Kiểm tra, (3) Chuyển mã băm, (4) thử Rules nghiêm ngặt trong Rules Playground rồi mới Publish.</p><div id="secout" class="sm mono" style="white-space:pre-wrap;margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" data-act="secdiag">Chẩn đoán đăng nhập</button><button class="btn o" data-act="secscan">Kiểm tra trạng thái</button><button class="btn" data-act="secmig">Chuyển mã băm sang khu bảo mật</button><button class="btn o" data-act="secrules">Sao chép Rules nghiêm ngặt</button></div></div>`);
   return r};
 ACT.secrules=()=>{(navigator.clipboard?navigator.clipboard.writeText(RULES_STRICT):Promise.reject()).then(()=>toast('Đã sao chép Rules nghiêm ngặt'),()=>prompt('Sao chép Rules:',RULES_STRICT))};
+ACT.secdiag=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang chẩn đoán…';const L=[];
+  try{const{auth}=await fbAuth(),u=auth.currentUser;
+    if(!u)L.push('Firebase Auth: CHƯA đăng nhập (đang dùng phiên cũ, hãy đăng xuất rồi đăng nhập bằng Gmail)');
+    else{const t=await u.getIdTokenResult(true);L.push('Firebase Auth: '+u.email+' | uid='+u.uid+' | email_verified trong token='+t.claims.email_verified);
+      try{const mp=await DB.get('authMap',u.uid);L.push('authMap/'+u.uid+': '+(mp?'CÓ, legacyId='+mp.legacyId:'KHÔNG CÓ (id tài liệu phải đúng bằng uid ở trên)'))}catch(e){L.push('authMap: lỗi '+(e.code||e.message))}}
+  }catch(e){L.push('Auth lỗi: '+(e.code||e.message))}
+  for(const c of ['diagAuth','diagLinked','diagAdmin']){try{await DB.get(c,'x');L.push(c+': ĐƯỢC PHÉP')}catch(e){L.push(c+': BỊ TỪ CHỐI ('+(e.code||e.message)+')')}}
+  o.textContent=L.join('\n')};
 ACT.secscan=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang kiểm tra…';
   try{const[us,mp]=await Promise.all([DB.list('users'),DB.list('authMap')]);
     const by=new Map(mp.map(x=>[x.legacyId,x])),st=us.filter(u=>!isStaff(u)),sf=us.filter(isStaff),unl=sf.filter(u=>!by.has(u.id)).map(u=>u.id),nh=us.filter(u=>u.hash).length;
