@@ -538,8 +538,8 @@ const LS={
 };
 async function fsInit(cfg){
   const V='10.12.2',a=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),f=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-  const db=f.getFirestore(a.initializeApp(cfg)),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
-  return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>L(await f.getDocs(f.collection(db,c))),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
+  const app=a.initializeApp(cfg),db=f.getFirestore(app),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  return{app,get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>L(await f.getDocs(f.collection(db,c))),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
 }
 let DB=LS,MODE='Lưu cục bộ trong trình duyệt',PID='';
 /* Dán cấu hình Firebase (dạng JSON) thay cho null để MỌI người mở web đều tự liên kết cloud. Lấy sẵn dòng này trong Cài đặt. */
@@ -601,7 +601,7 @@ async function loginView(msg){document.body.classList.remove('nocopy');
         <div class="login-panel-head"><span class="eyebrow">CHÀO MỪNG BẠN</span><h2>${first?'Khởi tạo không gian':'Đăng nhập'}</h2><p>${first?'Tạo tài khoản quản trị đầu tiên để bắt đầu.':'Đăng nhập để tiếp tục hành trình học tập của bạn.'}</p></div>
         ${msg?`<div class="card bad" style="padding:12px">${esc(msg)}</div>`:''}
         <form class="card login-form" data-f="${first?'setup':'login'}">${first?'<div class="field"><label>Họ tên</label><input name="name" required placeholder="Nhập họ tên"></div>':''}
-          <div class="field"><label>Tên đăng nhập</label><input name="user" required pattern="[A-Za-z0-9._\\-]+" autocomplete="username" placeholder="Tên đăng nhập"></div>
+          <div class="field"><label>${first?'Tên đăng nhập':'Tên đăng nhập hoặc Gmail'}</label><input name="user" required ${first?'pattern="[A-Za-z0-9._\\-]+"':''} autocomplete="username" placeholder="Tên đăng nhập"></div>
           <div class="field"><label>Mật khẩu</label><input name="pw" type="password" required minlength="6" autocomplete="current-password" placeholder="Nhập mật khẩu"></div>
           <button class="btn login-submit">${first?'Tạo quản trị viên':'Đăng nhập'} <span>→</span></button>
         </form>
@@ -625,8 +625,65 @@ async function enter(u){
 }
 function guard(){if(isStaff(S.user))return;S.gOff&&S.gOff();try{S.gOff=DB.watchOne('sessions',S.user.id,d=>{if(d&&S.sid&&d.sid!==S.sid)ACT.out('Tài khoản này vừa được đăng nhập ở thiết bị khác, nên phiên này đã bị đăng xuất. Bài làm dở (nếu có) vẫn được lưu để làm tiếp.')})}catch(e){}}
 FORM.setup=async(f,d)=>{const id=d.user.trim().toLowerCase();const u={id,name:d.name.trim(),role:'admin',hash:await sha(id+':'+d.pw)};await DB.put('users',id,u);enter(u)};
-FORM.login=async(f,d)=>{const id=d.user.trim().toLowerCase(),u=(await DB.list('users')).find(x=>x.id===id);if(!u||u.hash!==await sha(id+':'+d.pw))return toast('Sai tên đăng nhập hoặc mật khẩu');enter(u)};
+FORM.login=async(f,d)=>{if(d.user.includes('@'))return gmailLogin(d.user.trim().toLowerCase(),d.pw);const id=d.user.trim().toLowerCase(),u=(await DB.list('users')).find(x=>x.id===id);if(!u||u.hash!==await sha(id+':'+d.pw))return toast('Sai tên đăng nhập hoặc mật khẩu');if(!isStaff(u)&&DB.app){if(u.authUid)return toast('Tài khoản này đã nâng cấp. Hãy đăng nhập bằng Gmail đã liên kết và mật khẩu của bạn.');G={u,pw:d.pw};return gateView()}enter(u)};
+
+/* ===== Bắt buộc liên kết & xác minh Gmail (Firebase Authentication) ===== */
+let G=null,_fa=null;
+const fbAuth=async()=>{if(_fa)return _fa;if(!DB.app)throw{code:'kx/nocloud'};const m=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');return _fa={m,auth:m.getAuth(DB.app)}};
+const gmNorm=e=>{const m=String(e||'').trim().toLowerCase().match(/^([a-z0-9._+\-]+)@(gmail\.com|googlemail\.com)$/);if(!m)return'';const l=m[1].split('+')[0].replace(/\./g,'');return l.length>=6?l+'@gmail.com':''};
+const gErr=e=>{const c=e&&e.code||'';return({'kx/used':'Gmail này đã được liên kết với một tài khoản khác. Hãy dùng Gmail của chính bạn.','auth/too-many-requests':'Thao tác quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.','auth/network-request-failed':'Mất kết nối mạng. Vui lòng thử lại.','auth/operation-not-allowed':'Quản trị viên chưa bật đăng nhập Email/Mật khẩu trong Firebase Authentication.','auth/unauthorized-domain':'Tên miền web chưa được thêm vào Authorized domains của Firebase Authentication.','auth/weak-password':'Mật khẩu cần tối thiểu 6 ký tự để dùng với Gmail.'})[c]||('Không thực hiện được ('+(c||e&&e.message||'lỗi không rõ')+').')};
+function gateView(msg){
+  if(!G)return loginView();
+  const st=G.cred?2:1;
+  document.body.classList.remove('nocopy');
+  document.body.innerHTML=`<div class="login-page"><header class="public-top"><div class="brand">${brand()}${badge()}</div></header>
+  <div class="login-layout" style="grid-template-columns:minmax(0,520px);justify-content:center"><section class="login-panel">
+    <div class="login-panel-head"><span class="eyebrow">NÂNG CẤP TÀI KHOẢN · BẮT BUỘC</span><h2>${st===1?'Liên kết Gmail của bạn':'Xác minh Gmail'}</h2>
+    <p>${st===1?`Xin chào <b>${esc(G.u.name||G.u.id)}</b>. Để tiếp tục học, bạn cần liên kết một địa chỉ Gmail. Từ lần sau, bạn đăng nhập bằng Gmail và chính mật khẩu hiện tại.`:`Chúng tôi đã gửi email xác minh đến <b>${esc(G.em)}</b>. Hãy mở Gmail, bấm vào liên kết xác minh (kiểm tra cả thư rác), rồi quay lại đây.`}</p></div>
+    ${msg?`<div class="card bad" style="padding:12px">${esc(msg)}</div>`:''}
+    ${st===1?`<form class="card login-form" data-f="gmail"><div class="field"><label>Gmail</label><input name="gmail" type="email" required autocomplete="email" placeholder="ten.ban@gmail.com"></div><button class="btn login-submit">Gửi email xác minh <span>→</span></button></form>`
+    :`<div class="card login-form"><button class="btn login-submit" data-act="gchk">Tôi đã xác minh <span>→</span></button><button class="btn o" data-act="gresend" type="button">Gửi lại email</button><button class="btn o" data-act="gback" type="button">Dùng Gmail khác</button></div>`}
+    <p class="login-security"><a href="#" data-act="gcancel">← Quay lại đăng nhập</a></p>
+  </section></div></div>`;
+}
+FORM.gmail=async(f,d)=>{
+  if(!G)return gateView();
+  const em=d.gmail.trim().toLowerCase(),nm=gmNorm(em);if(!nm)return toast('Vui lòng nhập đúng địa chỉ Gmail (đuôi @gmail.com, tối thiểu 6 ký tự trước @).');
+  const b=f.querySelector('button');b.disabled=true;
+  try{
+    const us=await DB.list('users');if(us.some(x=>x.id!==G.u.id&&x.gmailNorm===nm))throw{code:'kx/used'};
+    const{m,auth}=await fbAuth();let cred;
+    try{cred=await m.createUserWithEmailAndPassword(auth,em,G.pw)}
+    catch(e){if(e.code==='auth/email-already-in-use'){try{cred=await m.signInWithEmailAndPassword(auth,em,G.pw)}catch(_){throw{code:'kx/used'}}}else throw e}
+    const mp=await DB.get('authMap',cred.user.uid);if(mp&&mp.legacyId!==G.u.id)throw{code:'kx/used'};
+    if(!cred.user.emailVerified)await m.sendEmailVerification(cred.user);
+    G.cred=cred;G.em=em;G.nm=nm;gateView();
+  }catch(e){b.disabled=false;toast(gErr(e))}
+};
+ACT.gchk=async()=>{
+  if(!G||!G.cred)return;
+  try{const{m}=await fbAuth(),us=G.cred.user;await m.reload(us);
+    if(!us.emailVerified)return toast('Gmail chưa được xác minh. Hãy mở email, bấm vào liên kết xác minh rồi thử lại.');
+    await us.getIdToken(true);const u=G.u;
+    await DB.put('authMap',us.uid,{legacyId:u.id,email:G.em,at:Date.now()});
+    const nu={...u,gmail:G.em,gmailNorm:G.nm,authUid:us.uid,gmailAt:Date.now()};await DB.put('users',u.id,nu);
+    G=null;toast('Đã xác minh Gmail. Từ lần sau hãy đăng nhập bằng Gmail và mật khẩu của bạn.');enter(nu);
+  }catch(e){toast(gErr(e))}
+};
+ACT.gresend=async()=>{if(!G||!G.cred)return;try{const{m}=await fbAuth();await m.sendEmailVerification(G.cred.user);toast('Đã gửi lại email xác minh')}catch(e){toast(gErr(e))}};
+ACT.gback=async()=>{if(!G)return;try{if(_fa)await _fa.m.signOut(_fa.auth)}catch(e){}G.cred=null;G.em='';gateView()};
+ACT.gcancel=async()=>{try{if(_fa)await _fa.m.signOut(_fa.auth)}catch(e){}G=null;loginView()};
+async function gmailLogin(em,pw){
+  try{const{m,auth}=await fbAuth(),c=await m.signInWithEmailAndPassword(auth,em,pw);
+    if(!c.user.emailVerified){await m.signOut(auth);return toast('Gmail này chưa được xác minh. Hãy đăng nhập bằng tên đăng nhập cũ để hoàn tất xác minh.')}
+    const mp=await DB.get('authMap',c.user.uid),u=mp&&await DB.get('users',mp.legacyId);
+    if(!u){await m.signOut(auth);return toast('Gmail này chưa được liên kết với tài khoản học viên nào.')}
+    enter(u);
+  }catch(e){toast(['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email'].includes(e&&e.code)?'Sai Gmail hoặc mật khẩu':e&&e.code==='kx/nocloud'?'Chưa kết nối cloud nên chưa đăng nhập bằng Gmail được.':gErr(e))}
+}
+
 ACT.out=m=>{AU.pause();const _f=document.getElementById('fab');if(_f)_f.remove();X&&X.stop&&X.stop();X=null;PR=null;S.off&&S.off();S.gOff&&S.gOff();S.gOff=null;S.nOff&&S.nOff();S.nOff=null;S.enr=null;sessionStorage.removeItem('edp_sess');sessionStorage.removeItem('edp_sid');S.user=null;loginView(typeof m==='string'?m:'')};
+const _out0=ACT.out;ACT.out=function(m){try{if(_fa)_fa.m.signOut(_fa.auth)}catch(e){}return _out0(m)};
 
 function shell(){
   const adm=S.user.role==='admin',sub=S.user.role==='sub';document.body.classList.toggle('nocopy',!isStaff(S.user));
