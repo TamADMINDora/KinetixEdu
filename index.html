@@ -1750,7 +1750,7 @@ service cloud.firestore {
 `;
 const _set3=VIEWS.set;
 VIEWS.set=function(){const r=_set3.apply(this,arguments);
-  if(S.user&&S.user.role==='admin'&&DB.app&&$('#main'))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><h3>Bảo mật tài khoản (Firebase Authentication)</h3><p class="mu sm">Dùng khi nâng cấp bảo mật. Thứ tự: (1) mọi quản trị/phó quản trị liên kết Gmail, (2) bấm Kiểm tra, (3) Chuyển mã băm, (4) thử Rules nghiêm ngặt trong Rules Playground rồi mới Publish.</p><div id="secout" class="sm mono" style="white-space:pre-wrap;margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" data-act="secdiag">Chẩn đoán đăng nhập</button><button class="btn o" data-act="secscan">Kiểm tra trạng thái</button><button class="btn" data-act="secmig">Chuyển mã băm sang khu bảo mật</button><button class="btn o" data-act="secrules">Sao chép Rules nghiêm ngặt</button></div></div>`);
+  if(S.user&&S.user.role==='admin'&&DB.app&&$('#main'))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><h3>Bảo mật tài khoản (Firebase Authentication)</h3><p class="mu sm">Dùng khi nâng cấp bảo mật. Thứ tự: (1) mọi quản trị/phó quản trị liên kết Gmail, (2) bấm Kiểm tra, (3) Chuyển mã băm, (4) thử Rules nghiêm ngặt trong Rules Playground rồi mới Publish.</p><div id="secout" class="sm mono" style="white-space:pre-wrap;margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" data-act="secdiag">Chẩn đoán đăng nhập</button><button class="btn o" data-act="secself">Tự kiểm tra Rules</button><button class="btn o" data-act="secscan">Kiểm tra trạng thái</button><button class="btn" data-act="secmig">Chuyển mã băm sang khu bảo mật</button><button class="btn o" data-act="secrules">Sao chép Rules nghiêm ngặt</button></div></div>`);
   return r};
 ACT.secrules=()=>{(navigator.clipboard?navigator.clipboard.writeText(RULES_STRICT):Promise.reject()).then(()=>toast('Đã sao chép Rules nghiêm ngặt'),()=>prompt('Sao chép Rules:',RULES_STRICT))};
 ACT.secdiag=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang chẩn đoán…';const L=[];
@@ -1761,6 +1761,15 @@ ACT.secdiag=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang ch�
   }catch(e){L.push('Auth lỗi: '+(e.code||e.message))}
   for(const c of ['diagAuth','diagLinked','diagAdmin']){try{await DB.get(c,'x');L.push(c+': ĐƯỢC PHÉP')}catch(e){L.push(c+': BỊ TỪ CHỐI ('+(e.code||e.message)+')')}}
   o.textContent=L.join('\n')};
+ACT.secself=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang kiểm tra Rules…';
+  const me=S.user.id,adm=S.user.role==='admin',stf=isStaff(S.user),R=[];let bad=0;
+  const t=async(n,f,exp)=>{let ok;try{await f();ok=true}catch(e){ok=false}if(ok!==exp)bad++;R.push((ok===exp?'ĐẠT ':'LỖI ')+n+': '+(ok?'được phép':'bị chặn')+' (cần: '+(exp?'được phép':'bị chặn')+')')};
+  for(const c of ['users','courses','lessons','questions','attempts','enroll','notices','settings','medals'])await t('Đọc '+c,()=>DB.list(c),true);
+  await t('Đọc userSecrets',()=>DB.get('userSecrets',me),false);
+  for(const c of ['codes','logins','devices','authMap','orders'])await t('Danh sách '+c,()=>DB.list(c),adm);
+  await t('Danh sách chats',()=>DB.list('chats'),stf);
+  await t('Ghi enroll không có mã',async()=>{await DB.put('enroll','__selftest__',{user:me,courseId:'__x',at:0});try{await DB.del('enroll','__selftest__')}catch(e){}},adm);
+  o.textContent=(bad?'CÓ '+bad+' MỤC LỖI, hãy quay về Rules chuyển tiếp và gửi kết quả này cho người hỗ trợ.':'TẤT CẢ ĐẠT')+'\n'+R.join('\n')};
 ACT.secscan=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang kiểm tra…';
   try{const[us,mp]=await Promise.all([DB.list('users'),DB.list('authMap')]);
     const by=new Map(mp.map(x=>[x.legacyId,x])),st=us.filter(u=>!isStaff(u)),sf=us.filter(isStaff),unl=sf.filter(u=>!by.has(u.id)).map(u=>u.id),nh=us.filter(u=>u.hash).length;
