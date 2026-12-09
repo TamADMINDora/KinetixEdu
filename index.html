@@ -757,7 +757,14 @@ ACT.forgot=async()=>{
 };
 async function gmailLogin(em,pw){
   try{const{m,auth}=await fbAuth(),c=await m.signInWithEmailAndPassword(auth,em,pw);
-    if(!c.user.emailVerified){await m.signOut(auth);return toast('Gmail này chưa được xác minh. Hãy đăng nhập bằng tên đăng nhập cũ để hoàn tất xác minh.')}
+    if(!c.user.emailVerified){
+      let cl=null;try{cl=await DB.get('claims',c.user.uid)}catch(e){}
+      if(!cl||!cl.legacyId){await m.signOut(auth);return toast('Gmail này chưa hoàn tất liên kết. Hãy đăng nhập bằng tên đăng nhập cũ để bắt đầu lại.')}
+      G={id:cl.legacyId,pw,pre:true,cred:c,em:cl.email||em,nm:gmNorm(cl.email||em)};
+      try{await m.sendEmailVerification(c.user);gateView('Gmail này chưa được xác minh. Chúng tôi vừa gửi lại email xác minh, hãy kiểm tra cả thư rác.')}
+      catch(e){gateView('Chưa gửi lại được email ('+gErr(e)+') Bạn có thể bấm "Gửi lại email" sau vài phút.')}
+      return;
+    }
     const mp=await DB.get('authMap',c.user.uid),u=mp&&await DB.get('users',mp.legacyId);
     if(!u){await m.signOut(auth);return toast('Gmail này chưa được liên kết với tài khoản nào.')}
     enter(u);
