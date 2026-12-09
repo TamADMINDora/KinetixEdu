@@ -534,12 +534,14 @@ const LS={
   watchOne(c,id,cb){const f=()=>LS.get(c,id).then(cb);f();const t=setInterval(f,2000);return()=>clearInterval(t)},
   async put(c,id,o){const m=JSON.parse(localStorage.getItem('edp_'+c)||'{}');m[id]={...o,id};localStorage.setItem('edp_'+c,JSON.stringify(m))},
   async del(c,id){const m=JSON.parse(localStorage.getItem('edp_'+c)||'{}');delete m[id];localStorage.setItem('edp_'+c,JSON.stringify(m))},
+  async batch(ops){for(const p of ops){if(p.t==='del')await LS.del(p.c,p.id);else await LS.put(p.c,p.id,p.o)}},
+  watchWhere(c,k,v,cb){return LS.watch(c,l=>cb(l.filter(x=>x[k]===v)))},
   watch(c,cb){const f=()=>LS.list(c).then(cb);f();const t=setInterval(f,2000);return()=>clearInterval(t)}
 };
 async function fsInit(cfg){
   const V='10.12.2',a=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),f=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-  const db=f.getFirestore(a.initializeApp(cfg)),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
-  return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>L(await f.getDocs(f.collection(db,c))),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
+  const app=a.initializeApp(cfg),au=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`).catch(()=>null),_a0=au&&au.getAuth(app),db=f.getFirestore(app),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  return{app,get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>L(await f.getDocs(f.collection(db,c))),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),batch:async ops=>{const b=f.writeBatch(db);ops.forEach(p=>p.t==='del'?b.delete(f.doc(db,p.c,p.id)):b.set(f.doc(db,p.c,p.id),{...p.o,id:p.id}));await b.commit()},watchWhere:(c,k,v,cb)=>f.onSnapshot(f.query(f.collection(db,c),f.where(k,'==',v)),s=>cb(L(s))),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
 }
 let DB=LS,MODE='Lưu cục bộ trong trình duyệt',PID='';
 /* Dán cấu hình Firebase (dạng JSON) thay cho null để MỌI người mở web đều tự liên kết cloud. Lấy sẵn dòng này trong Cài đặt. */
@@ -568,10 +570,10 @@ async function boot(){
   theme(localStorage.getItem('edp_theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
   {const q=new URLSearchParams(location.search).get('code');if(q){sessionStorage.setItem('edp_pcode',q.trim().toUpperCase());try{history.replaceState(null,'',location.pathname)}catch(e){}}}
   const cfg=localStorage.getItem('edp_fbcfg')||(EMBEDDED_CFG&&JSON.stringify(EMBEDDED_CFG));
-  if(cfg){try{const c=JSON.parse(cfg),d=await fsInit(c);await Promise.race([d.list('users'),new Promise((_,r)=>setTimeout(()=>r(new Error('quá thời gian chờ')),8000))]);DB=d;PID=c.projectId;MODE='Firebase Cloud Firestore'}catch(e){toast('Không liên kết được cloud ('+(e.code||e.message)+'), đang dùng chế độ cục bộ')}}
+  if(cfg){try{const c=JSON.parse(cfg),d=await fsInit(c);await Promise.race([d.get('settings','site'),new Promise((_,r)=>setTimeout(()=>r(new Error('quá thời gian chờ')),8000))]);DB=d;PID=c.projectId;MODE='Firebase Cloud Firestore'}catch(e){toast('Không liên kết được cloud ('+(e.code||e.message)+'), đang dùng chế độ cục bộ')}}
   try{SITE=(await DB.get('settings','site'))||{}}catch(e){}applySite();try{AICFG=(await DB.get('settings','ai'))||{}}catch(e){}
   const me=sessionStorage.getItem('edp_sess');
-  if(me){const u=(await DB.list('users')).find(x=>x.id===me);if(u){S.user=u;
+  if(me){const u=await restoreUser(me);if(u){S.user=u;
     if(!isStaff(u)){S.sid=sessionStorage.getItem('edp_sid');let bad=!S.sid;try{const rr=await kxDevEnsure(u);if(!rr.ok)bad=true;else{const sk=u.id+'_'+(rr.type||kxDevType()),d=await DB.get('sessions',sk);if(d&&d.sid!==S.sid)bad=true;else if(!d&&!rr.err)await DB.put('sessions',sk,{user:u.id,sid:S.sid,type:rr.type,ip:await getIP(),ua:navigator.userAgent.slice(0,160),at:Date.now()})}}catch(e){}
       if(bad){S.user=null;sessionStorage.removeItem('edp_sess');return loginView('Tài khoản này đang được dùng ở thiết bị khác hoặc phiên đã hết hạn. Hãy đăng nhập lại.')}}
     shell();guard();return}}
@@ -579,7 +581,7 @@ async function boot(){
 }
 async function showCase(){await loadLN();const cs=await DB.list('courses');if(!cs.length||!$('#sc'))return;$('#sc').innerHTML=`<div style="max-width:1100px;margin:30px auto 0;padding:0 16px 40px"><h2 style="margin:0 0 14px">Danh sách bài ôn đang mở</h2><div class="cg">${cs.map(c=>courseCard(c,'guest')).join('')}</div></div>`}
 async function loginView(msg){document.body.classList.remove('nocopy');
-  const first=!(await DB.list('users')).length;
+  let first=false;try{first=!(await DB.list('users')).length}catch(e){}
   document.body.innerHTML=`<div class="login-page">
     <header class="public-top">
       <div class="brand">${brand()}${badge()}</div>
@@ -601,11 +603,12 @@ async function loginView(msg){document.body.classList.remove('nocopy');
         <div class="login-panel-head"><span class="eyebrow">CHÀO MỪNG BẠN</span><h2>${first?'Khởi tạo không gian':'Đăng nhập'}</h2><p>${first?'Tạo tài khoản quản trị đầu tiên để bắt đầu.':'Đăng nhập để tiếp tục hành trình học tập của bạn.'}</p></div>
         ${msg?`<div class="card bad" style="padding:12px">${esc(msg)}</div>`:''}
         <form class="card login-form" data-f="${first?'setup':'login'}">${first?'<div class="field"><label>Họ tên</label><input name="name" required placeholder="Nhập họ tên"></div>':''}
-          <div class="field"><label>Tên đăng nhập</label><input name="user" required pattern="[A-Za-z0-9._\\-]+" autocomplete="username" placeholder="Tên đăng nhập"></div>
+          <div class="field"><label>${first?'Tên đăng nhập':'Tên đăng nhập hoặc Gmail'}</label><input name="user" required ${first?'pattern="[A-Za-z0-9._\\-]+"':''} autocomplete="username" placeholder="Tên đăng nhập"></div>
           <div class="field"><label>Mật khẩu</label><input name="pw" type="password" required minlength="6" autocomplete="current-password" placeholder="Nhập mật khẩu"></div>
           <button class="btn login-submit">${first?'Tạo quản trị viên':'Đăng nhập'} <span>→</span></button>
         </form>
         ${first?'':'<p class="login-security">🔒 Hệ thống bảo vệ phiên đăng nhập và lưu tiến độ làm bài của bạn.</p>'}
+        ${first||!DB.app?'':'<p class="login-security"><button type="button" class="btn o sm" data-act="forgot">Quên mật khẩu?</button></p>'}
       </section>
     </div>
     <div id="sc" class="public-courses"></div>
@@ -624,9 +627,111 @@ async function enter(u){
   shell();guard();
 }
 function guard(){if(isStaff(S.user))return;S.gOff&&S.gOff();try{S.gOff=DB.watchOne('sessions',S.user.id,d=>{if(d&&S.sid&&d.sid!==S.sid)ACT.out('Tài khoản này vừa được đăng nhập ở thiết bị khác, nên phiên này đã bị đăng xuất. Bài làm dở (nếu có) vẫn được lưu để làm tiếp.')})}catch(e){}}
-FORM.setup=async(f,d)=>{const id=d.user.trim().toLowerCase();const u={id,name:d.name.trim(),role:'admin',hash:await sha(id+':'+d.pw)};await DB.put('users',id,u);enter(u)};
-FORM.login=async(f,d)=>{const id=d.user.trim().toLowerCase(),u=(await DB.list('users')).find(x=>x.id===id);if(!u||u.hash!==await sha(id+':'+d.pw))return toast('Sai tên đăng nhập hoặc mật khẩu');enter(u)};
+FORM.setup=async(f,d)=>{const id=d.user.trim().toLowerCase();const _h=await setSecret(id,d.pw);const u={id,name:d.name.trim(),role:'admin',...(_h?{hash:_h}:{})};await DB.put('users',id,u);enter(u)};
+FORM.login=async(f,d)=>{
+  if(d.user.includes('@'))return gmailLogin(d.user.trim().toLowerCase(),d.pw);
+  const id=d.user.trim().toLowerCase();
+  if(!DB.app){const u=(await DB.list('users')).find(x=>x.id===id);if(!u||u.hash!==await sha(id+':'+d.pw))return toast('Sai tên đăng nhập hoặc mật khẩu');return enter(u)}
+  const ok=await legacyCheck(id,d.pw);if(ok===false)return toast('Sai tên đăng nhập hoặc mật khẩu');
+  G={id,pw:d.pw,pre:ok===true};gateView();
+};
+/* ===== Bắt buộc liên kết & xác minh Gmail (Firebase Authentication) ===== */
+let G=null,_fa=null;
+const fbAuth=async()=>{if(_fa)return _fa;if(!DB.app)throw{code:'kx/nocloud'};const m=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');return _fa={m,auth:m.getAuth(DB.app)}};
+const gmNorm=e=>{const m=String(e||'').trim().toLowerCase().match(/^([a-z0-9._+\-]+)@(gmail\.com|googlemail\.com)$/);if(!m)return'';const l=m[1].split('+')[0].replace(/\./g,'');return l.length>=6?l+'@gmail.com':''};
+const gErr=e=>{const c=e&&e.code||'';return({'kx/used':'Gmail này đã được dùng cho tài khoản khác hoặc mật khẩu không khớp với Gmail đã đăng ký trước đó.','auth/too-many-requests':'Thao tác quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.','auth/network-request-failed':'Mất kết nối mạng. Vui lòng thử lại.','auth/operation-not-allowed':'Quản trị viên chưa bật đăng nhập Email/Mật khẩu trong Firebase Authentication.','auth/unauthorized-domain':'Tên miền web chưa được thêm vào Authorized domains của Firebase Authentication.','auth/weak-password':'Mật khẩu cần tối thiểu 6 ký tự để dùng với Gmail.','auth/requires-recent-login':'Vì lý do bảo mật, hãy đăng xuất, đăng nhập lại rồi thử lại.'})[c]||('Không thực hiện được ('+(c||e&&e.message||'lỗi không rõ')+').')};
+/* true: đúng mật khẩu; false: chắc chắn sai; null: không đọc được (Rules đã khóa) nên để Rules kiểm tra */
+async function legacyCheck(id,pw){
+  const h=await sha(id+':'+pw);let u,s;
+  try{u=await DB.get('users',id)}catch(e){u=undefined}
+  try{s=await DB.get('userSecrets',id)}catch(e){s=undefined}
+  if(u===null)return false;
+  const hs=(s&&s.hash)||(u&&u.hash);
+  if(hs)return hs===h;
+  return null;
+}
+async function restoreUser(me){
+  if(!DB.app)return(await DB.list('users')).find(x=>x.id===me)||null;
+  try{const{m,auth}=await fbAuth();
+    const fu=await new Promise(r=>{const un=m.onAuthStateChanged(auth,x=>{un();r(x)})});
+    if(!fu||!fu.emailVerified)return null;
+    const mp=await DB.get('authMap',fu.uid);if(!mp||mp.legacyId!==me)return null;
+    return await DB.get('users',me);
+  }catch(e){return null}
+}
+function gateView(msg){
+  if(!G)return loginView();
+  const st=G.cred?2:1;
+  document.body.classList.remove('nocopy');
+  document.body.innerHTML=`<div class="login-page"><header class="public-top"><div class="brand">${brand()}${badge()}</div></header>
+  <div class="login-layout" style="grid-template-columns:minmax(0,520px);justify-content:center"><section class="login-panel">
+    <div class="login-panel-head"><span class="eyebrow">NÂNG CẤP TÀI KHOẢN · BẮT BUỘC</span><h2>${st===1?'Liên kết Gmail của bạn':'Xác minh Gmail'}</h2>
+    <p>${st===1?`Xin chào <b>${esc(G.id)}</b>. Để tiếp tục, bạn cần liên kết một địa chỉ Gmail. Từ lần sau, bạn đăng nhập bằng Gmail và chính mật khẩu hiện tại.`:`Chúng tôi đã gửi email xác minh đến <b>${esc(G.em)}</b>. Hãy mở Gmail, bấm vào liên kết xác minh (kiểm tra cả thư rác), rồi quay lại đây.`}</p></div>
+    ${msg?`<div class="card bad" style="padding:12px">${esc(msg)}</div>`:''}
+    ${st===1?`<form class="card login-form" data-f="gmail"><div class="field"><label>Gmail</label><input name="gmail" type="email" required autocomplete="email" placeholder="ten.ban@gmail.com"></div><button class="btn login-submit">Gửi email xác minh <span>→</span></button></form>`
+    :`<div class="card login-form"><button class="btn login-submit" data-act="gchk">Tôi đã xác minh <span>→</span></button><button class="btn o" data-act="gresend" type="button">Gửi lại email</button><button class="btn o" data-act="gback" type="button">Dùng Gmail khác</button></div>`}
+    <p class="login-security"><button type="button" class="btn o sm" data-act="gcancel">← Quay lại đăng nhập</button></p>
+  </section></div></div>`;
+}
+FORM.gmail=async(f,d)=>{
+  if(!G)return gateView();
+  const em=d.gmail.trim().toLowerCase(),nm=gmNorm(em);if(!nm)return toast('Vui lòng nhập đúng địa chỉ Gmail (đuôi @gmail.com, tối thiểu 6 ký tự trước @).');
+  const b=f.querySelector('button');b.disabled=true;let created=false,cred=null;
+  try{
+    const{m,auth}=await fbAuth();
+    try{cred=await m.createUserWithEmailAndPassword(auth,em,G.pw);created=true}
+    catch(e){if(e.code==='auth/email-already-in-use'){try{cred=await m.signInWithEmailAndPassword(auth,em,G.pw)}catch(_){throw{code:'kx/used'}}}else throw e}
+    const us=cred.user;
+    let gi=null;try{gi=await DB.get('gmailIndex',nm)}catch(e){}
+    if(gi&&gi.legacyId!==G.id)throw{code:'kx/used'};
+    try{await DB.put('claims',us.uid,{legacyId:G.id,proof:await sha(G.id+':'+G.pw),email:em,at:Date.now()})}
+    catch(e){throw{code:G.pre?'kx/rules':'kx/badpw'}}
+    G.cred=cred;G.em=em;G.nm=nm;
+    if(us.emailVerified)return ACT.gchk();
+    await m.sendEmailVerification(us);gateView();
+  }catch(e){
+    b.disabled=false;
+    if(created&&cred&&e&&['kx/used','kx/badpw','kx/rules'].includes(e.code)){try{await cred.user.delete()}catch(_){}}
+    if(e.code==='kx/badpw'){G=null;return loginView('Sai tên đăng nhập hoặc mật khẩu.')}
+    toast(e.code==='kx/rules'?'Hệ thống chưa sẵn sàng cho bước này (Rules). Vui lòng báo quản trị viên.':gErr(e));
+  }
+};
+ACT.gchk=async()=>{
+  if(!G||!G.cred)return;
+  try{const{m}=await fbAuth(),us=G.cred.user;await m.reload(us);
+    if(!us.emailVerified)return toast('Gmail chưa được xác minh. Hãy mở email, bấm vào liên kết xác minh rồi thử lại.');
+    await us.getIdToken(true);
+    const id=G.id,nm=G.nm,now=Date.now();let ll=null;
+    try{ll=await DB.get('legacyLink',id)}catch(e){}
+    if(ll&&ll.uid!==us.uid)throw{code:'kx/linked'};
+    if(!ll){
+      try{await DB.batch([{t:'put',c:'legacyLink',id,o:{uid:us.uid,at:now}},{t:'put',c:'gmailIndex',id:nm,o:{uid:us.uid,legacyId:id,at:now}},{t:'put',c:'authMap',id:us.uid,o:{legacyId:id,email:G.em,at:now}},{t:'del',c:'claims',id:us.uid}])}
+      catch(e){throw{code:'kx/linked'}}
+    }
+    const u=await DB.get('users',id);if(!u)throw{code:'kx/nouser'};
+    G=null;toast('Đã xác minh Gmail. Từ lần sau hãy đăng nhập bằng Gmail và mật khẩu của bạn.');enter(u);
+  }catch(e){toast(e.code==='kx/linked'?'Tài khoản hoặc Gmail này đã được liên kết trước đó. Hãy đăng nhập bằng Gmail đã liên kết, hoặc liên hệ quản trị viên.':e.code==='kx/nouser'?'Không tìm thấy hồ sơ tài khoản.':gErr(e))}
+};
+ACT.gresend=async()=>{if(!G||!G.cred)return;try{const{m}=await fbAuth();await m.sendEmailVerification(G.cred.user);toast('Đã gửi lại email xác minh')}catch(e){toast(gErr(e))}};
+ACT.gback=async()=>{if(!G)return;try{if(_fa)await _fa.m.signOut(_fa.auth)}catch(e){}G.cred=null;G.em='';gateView()};
+ACT.gcancel=async()=>{try{if(_fa)await _fa.m.signOut(_fa.auth)}catch(e){}G=null;loginView()};
+ACT.forgot=async()=>{
+  const em=(prompt('Nhập Gmail đã liên kết với tài khoản của bạn:')||'').trim().toLowerCase();if(!em)return;
+  if(!gmNorm(em))return toast('Vui lòng nhập đúng địa chỉ Gmail.');
+  try{const{m,auth}=await fbAuth();await m.sendPasswordResetEmail(auth,em);toast('Nếu Gmail này đã liên kết, bạn sẽ nhận email đặt lại mật khẩu trong ít phút (kiểm tra cả thư rác).')}catch(e){toast(gErr(e))}
+};
+async function gmailLogin(em,pw){
+  try{const{m,auth}=await fbAuth(),c=await m.signInWithEmailAndPassword(auth,em,pw);
+    if(!c.user.emailVerified){await m.signOut(auth);return toast('Gmail này chưa được xác minh. Hãy đăng nhập bằng tên đăng nhập cũ để hoàn tất xác minh.')}
+    const mp=await DB.get('authMap',c.user.uid),u=mp&&await DB.get('users',mp.legacyId);
+    if(!u){await m.signOut(auth);return toast('Gmail này chưa được liên kết với tài khoản nào.')}
+    enter(u);
+  }catch(e){toast(['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email'].includes(e&&e.code)?'Sai Gmail hoặc mật khẩu':e&&e.code==='kx/nocloud'?'Chưa kết nối cloud nên chưa đăng nhập bằng Gmail được.':gErr(e))}
+}
+async function setSecret(id,pw){const h=await sha(id+':'+pw);if(DB.app){await DB.put('userSecrets',id,{hash:h});return null}return h}
+
 ACT.out=m=>{AU.pause();const _f=document.getElementById('fab');if(_f)_f.remove();X&&X.stop&&X.stop();X=null;PR=null;S.off&&S.off();S.gOff&&S.gOff();S.gOff=null;S.nOff&&S.nOff();S.nOff=null;S.enr=null;sessionStorage.removeItem('edp_sess');sessionStorage.removeItem('edp_sid');S.user=null;loginView(typeof m==='string'?m:'')};
+const _out0=ACT.out;ACT.out=function(m){try{if(_fa)_fa.m.signOut(_fa.auth)}catch(e){}return _out0(m)};
 
 function shell(){
   const adm=S.user.role==='admin',sub=S.user.role==='sub';document.body.classList.toggle('nocopy',!isStaff(S.user));
@@ -762,8 +867,11 @@ const RULES=`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /{coll}/{doc} {
-      allow read, write: if coll in ['users','courses','lessons','questions','attempts','settings','enroll','sheets','pdfs','codes','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs','devices','orders'];
+      allow read, write: if coll in ['users','courses','lessons','questions','attempts','settings','enroll','sheets','pdfs','codes','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs','devices','orders','authMap','userSecrets','claims','legacyLink','gmailIndex'];
     }
+    match /diagAuth/{id} { allow read: if request.auth != null && request.auth.token.email_verified == true; }
+    match /diagLinked/{id} { allow read: if request.auth != null && exists(/databases/$(database)/documents/authMap/$(request.auth.uid)); }
+    match /diagAdmin/{id} { allow read: if request.auth != null && get(/databases/$(database)/documents/users/$(get(/databases/$(database)/documents/authMap/$(request.auth.uid)).data.legacyId)).data.role == 'admin'; }
   }
 }`;
 ACT.cprules=()=>{(navigator.clipboard?navigator.clipboard.writeText(RULES):Promise.reject()).then(()=>toast('Đã sao chép Rules'),()=>prompt('Sao chép Rules:',RULES))};
@@ -779,16 +887,19 @@ VIEWS.codes=async()=>{
 };
 FORM.code=async(f,d)=>{for(let i=0;i<Math.min(100,+d.qty||1);i++){const id=genCode();await DB.put('codes',id,{courseId:d.c,exp:d.exp,bound:d.bound.trim().toLowerCase(),usedBy:'',usedAt:0,at:Date.now()+i})}toast('Đã tạo mã');go('codes')};
 async function redeem(raw,cid){
-  const id=raw.trim().toUpperCase(),k=(await DB.list('codes')).find(x=>x.id===id);
+  const id=raw.trim().toUpperCase();let k=null;
+  try{k=await DB.get('codes',id)}catch(e){return toast('Không kiểm tra được mã ('+(e.code||e.message)+'). Hãy thử lại hoặc báo quản trị viên.')}
   if(!k)return toast('Mã không tồn tại');
   if(cid&&k.courseId!==cid)return toast('Mã này không thuộc bài ôn tập này');
   if(k.usedBy)return toast('Mã này đã được sử dụng');
   if(k.exp&&new Date(k.exp+'T23:59:59')<Date.now())return toast('Mã đã hết hạn');
   if(k.bound&&k.bound!==S.user.id)return toast('Mã này được cấp cho tài khoản khác');
-  const eid=S.user.id+'_'+k.courseId;
-  if((await DB.list('enroll')).some(e=>e.id===eid))return toast('Bạn đã có bài ôn tập này');
-  await DB.put('enroll',eid,{user:S.user.id,courseId:k.courseId,at:Date.now()});
-  await DB.put('codes',id,{...k,usedBy:S.user.id,usedAt:Date.now()});toast('Kích hoạt thành công');await loadEnr();return true;
+  const eid=S.user.id+'_'+k.courseId;let ex=null;
+  try{ex=await DB.get('enroll',eid)}catch(e){}
+  if(ex)return toast('Bạn đã có bài ôn tập này');
+  try{await DB.batch([{t:'put',c:'enroll',id:eid,o:{user:S.user.id,courseId:k.courseId,at:Date.now(),code:id}},{t:'put',c:'codes',id,o:{...k,usedBy:S.user.id,usedAt:Date.now()}}])}
+  catch(e){return toast('Không kích hoạt được mã ('+(e.code||e.message)+')')}
+  toast('Kích hoạt thành công');await loadEnr();return true;
 }
 FORM.redeem=async(f,d)=>{if(await redeem(d.code))go('my')};
 
@@ -1007,13 +1118,24 @@ FORM.pw=async(f,d)=>{
   if(d.new!==d.new2)return toast('Hai mật khẩu mới không khớp');
   if(d.new===d.old)return toast('Mật khẩu mới phải khác mật khẩu hiện tại');
   const u=await DB.get('users',S.user.id);
-  if(!u||u.hash!==await sha(u.id+':'+d.old))return toast('Mật khẩu hiện tại không đúng');
-  const n={...u,hash:await sha(u.id+':'+d.new),mustChange:false};await DB.put('users',u.id,n);S.user=n;f.reset();toast('Đã đổi mật khẩu');go(n.role==='admin'?'home':'cat');
+  if(!u)return;let n;
+  if(DB.app){
+    try{const{m,auth}=await fbAuth(),fu=auth.currentUser;if(!fu)return toast('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.');
+      await m.reauthenticateWithCredential(fu,m.EmailAuthProvider.credential(fu.email,d.old));await m.updatePassword(fu,d.new)}
+    catch(e){return toast(['auth/invalid-credential','auth/wrong-password'].includes(e.code)?'Mật khẩu hiện tại không đúng':gErr(e))}
+    n={...u,mustChange:false};await DB.put('users',u.id,n);
+  }else{
+    if(u.hash!==await sha(u.id+':'+d.old))return toast('Mật khẩu hiện tại không đúng');
+    n={...u,hash:await sha(u.id+':'+d.new),mustChange:false};await DB.put('users',u.id,n);
+  }
+  S.user=n;f.reset();toast('Đã đổi mật khẩu');go(n.role==='admin'?'home':'cat');
 };
 ACT.pwreset=async d=>{
   const u=await DB.get('users',d.i);if(!u||!confirm('Đặt lại mật khẩu của '+u.name+'? Mật khẩu cũ sẽ không dùng được nữa.'))return;
+  if(DB.app){let mp=null;try{mp=(await DB.list('authMap')).find(x=>x.legacyId===u.id)}catch(e){}
+    if(mp){try{const{m,auth}=await fbAuth();await m.sendPasswordResetEmail(auth,mp.email);return toast('Tài khoản này đã liên kết Gmail, đã gửi email đặt lại mật khẩu tới '+mp.email)}catch(e){return toast(gErr(e))}}}
   const A='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let pw='';crypto.getRandomValues(new Uint8Array(8)).forEach(n=>pw+=A[n%A.length]);
-  await DB.put('users',u.id,{...u,hash:await sha(u.id+':'+pw),mustChange:true});(S.fresh=S.fresh||[]).push({user:u.id,pw});go('users');
+  if(DB.app){await DB.put('userSecrets',u.id,{hash:await sha(u.id+':'+pw)});await DB.put('users',u.id,{...u,mustChange:true})}else await DB.put('users',u.id,{...u,hash:await sha(u.id+':'+pw),mustChange:true});(S.fresh=S.fresh||[]).push({user:u.id,pw});go('users');
 };
 
 /* ---- Thông báo ---- */
@@ -1184,7 +1306,7 @@ VIEWS.users=async()=>{
   $('#main').innerHTML=`<h1>Người dùng</h1><form class="card" data-f="user"><div class="fg"><div><label>Họ tên</label><input name="name" required></div><div><label>Tên đăng nhập</label><input name="user" required pattern="[A-Za-z0-9._\\-]+"></div><div><label>Mật khẩu (từ 6 ký tự)</label><input name="pw" required minlength="6"></div><div><label>Vai trò</label><select name="role"><option value="student">Học viên</option><option value="sub">Phó quản trị (xem thống kê, gửi thông báo)</option><option value="admin">Quản trị viên</option></select></div></div><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin-bottom:12px"><input type="checkbox" name="must" checked style="width:auto"> Bắt buộc đổi mật khẩu khi đăng nhập lần đầu</label><button class="btn">Tạo tài khoản</button></form>${S.fresh&&S.fresh.length?`<div class="card ok"><h3>Thông tin đăng nhập mới</h3><p class="mu sm">Mật khẩu chỉ hiện ở đây cho đến khi bạn rời khỏi mục này hoặc tải lại trang, vì web không lưu mật khẩu dạng đọc được. Hãy sao chép và gửi cho học viên.</p><textarea readonly class="mono" onclick="this.select()">${esc(S.fresh.map(x=>x.user+' / '+x.pw).join('\n'))}</textarea></div>`:''}
   <div class="card"><table><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Gói</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.name)}</td><td class="id">${esc(u.id)}</td><td>${u.role==='admin'?'Quản trị':u.role==='sub'?'Phó quản trị':'Học viên'}</td><td>${isStaff(u)?'–':`<select onchange="ACT.settier('${esc(u.id)}',this.value)" style="width:auto">${[['free','Free'],['plus','Plus'],['pro','Pro']].map(([v,n])=>`<option value="${v}" ${(u.tier||'free')===v?'selected':''}>${n}</option>`).join('')}</select>`}</td><td>${u.id===S.user.id?'':`${u.role==='admin'?'':`<button class="btn o sm" data-act="setrole" data-i="${u.id}">${u.role==='sub'?'Gỡ phó quản trị':'Làm phó quản trị'}</button> `}<button class="btn o sm" data-act="pwreset" data-i="${u.id}">Đặt lại mật khẩu</button> <button class="btn r sm" data-act="del" data-c="users" data-i="${u.id}">Xóa</button>`}</td></tr>`).join('')}</table></div>`;
 };
-FORM.user=async(f,d)=>{const id=d.user.trim().toLowerCase();if((await DB.list('users')).some(u=>u.id===id))return toast('Tên đăng nhập đã tồn tại');await DB.put('users',id,{id,name:d.name.trim(),role:d.role,hash:await sha(id+':'+d.pw),mustChange:!!d.must});(S.fresh=S.fresh||[]).push({user:id,pw:d.pw});toast('Đã tạo tài khoản');go('users')};
+FORM.user=async(f,d)=>{const id=d.user.trim().toLowerCase();if((await DB.list('users')).some(u=>u.id===id))return toast('Tên đăng nhập đã tồn tại');const _h=await setSecret(id,d.pw);await DB.put('users',id,{id,name:d.name.trim(),role:d.role,...(_h?{hash:_h}:{}),mustChange:!!d.must});(S.fresh=S.fresh||[]).push({user:id,pw:d.pw});toast('Đã tạo tài khoản');go('users')};
 VIEWS.set=()=>{
   $('#main').innerHTML=`<h1>Cài đặt</h1><div class="card"><b>Nơi lưu dữ liệu hiện tại:</b> ${MODE}<div style="margin-top:10px">${badge()} <span class="sm">${PID?'Đã đồng bộ cloud: '+esc(PID):'Chưa đồng bộ, đang dùng chế độ cục bộ'}</span> <button class="btn o sm" data-act="ping">Kiểm tra kết nối</button></div></div>
   ${localStorage.getItem('edp_fbcfg')?`<div class="card"><h3>Cho học viên dùng chung cloud</h3><p class="mu sm">Cấu hình vừa dán chỉ nằm trong trình duyệt của bạn nên máy học viên chưa thấy. Mở <code>index.html</code>, thay dòng <code>const EMBEDDED_CFG=null;</code> bằng dòng dưới, rồi đưa lại lên GitHub.</p><textarea readonly class="mono" onclick="this.select()">const EMBEDDED_CFG=${esc(localStorage.getItem('edp_fbcfg'))};</textarea></div>`:''}${siteForm()}<form class="card" data-f="fb"><h3>Kết nối Firebase Cloud Firestore</h3><p class="mu sm">Dán đối tượng firebaseConfig (JSON) lấy từ Firebase Console. Sau khi lưu, trang tải lại và dùng Firestore với các collection: users, courses, codes, questions, enroll, attempts. Dữ liệu đang lưu cục bộ không tự chuyển sang Firestore.</p>
@@ -1467,6 +1589,205 @@ VIEWS.set=function(){const r=_set.apply(this,arguments);
 FORM.aiurl=async(f,d)=>{const url=(d.url||'').trim();if(url&&!/^https:\/\//.test(url))return toast('Địa chỉ phải bắt đầu bằng https://');AICFG={url};await DB.put('settings','ai',{url});toast(url?'Đã lưu địa chỉ AI':'Đã tắt AI')};
 ACT.aitest=async()=>{const u=($('[data-f=aiurl] [name=url]')||{}).value||aiUrl();if(!u)return toast('Chưa có địa chỉ');const old=AICFG;AICFG={url:u};const r=await kxAI({kind:'flash',title:'Thử nghiệm',gaps:[{l:'Chương 1',t:'Câu hỏi thử nghiệm',e:''}]},[{title:'Chương 1',ok:2,tot:5}],40);AICFG=old;toast(r?'Kết nối AI thành công ✓':'Không kết nối được AI (kiểm tra địa chỉ, CORS và API key)')};
 
+
+/* --- Bảo mật tài khoản: chuyển mã băm, Rules nghiêm ngặt (admin) --- */
+const RULES_STRICT=`rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    function linked()   { return verified() && exists(/databases/$(database)/documents/authMap/$(request.auth.uid)); }
+    function me()       { return get(/databases/$(database)/documents/authMap/$(request.auth.uid)).data.legacyId; }
+    function roleOf()   { return get(/databases/$(database)/documents/users/$(me())).data.role; }
+    function isAdmin()  { return linked() && roleOf() == 'admin'; }
+    function isStaff()  { return linked() && (roleOf() == 'admin' || roleOf() == 'sub'); }
+    function codeDoc(c) { return get(/databases/$(database)/documents/codes/$(c)).data; }
+    function slotOk(o, n, k) { return !(k in o) || (k in n && n[k].did == o[k].did); }
+    function redeemOk(eid) {
+      let d = request.resource.data;
+      return linked() && d.user == me() && eid == me() + '_' + d.courseId
+        && d.keys().hasOnly(['id','user','courseId','at','code'])
+        && exists(/databases/$(database)/documents/codes/$(d.code))
+        && codeDoc(d.code).usedBy == ''
+        && codeDoc(d.code).courseId == d.courseId
+        && (codeDoc(d.code).bound == '' || codeDoc(d.code).bound == me())
+        && getAfter(/databases/$(database)/documents/codes/$(d.code)).data.usedBy == me();
+    }
+
+    // ---- Danh tính ----
+    match /users/{id} {
+      allow read: if linked();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (linked() && id == me()
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tier','mustChange']));
+    }
+    match /userSecrets/{id} {
+      allow read: if false;
+      allow write: if isAdmin();
+    }
+    match /claims/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id','legacyId','proof','email','at'])
+        && exists(/databases/$(database)/documents/userSecrets/$(request.resource.data.legacyId))
+        && request.resource.data.proof == get(/databases/$(database)/documents/userSecrets/$(request.resource.data.legacyId)).data.hash;
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+    }
+    match /legacyLink/{lid} {
+      allow create: if verified() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['id','uid','at'])
+        && exists(/databases/$(database)/documents/claims/$(request.auth.uid))
+        && get(/databases/$(database)/documents/claims/$(request.auth.uid)).data.legacyId == lid;
+      allow read: if isStaff() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+    match /gmailIndex/{g} {
+      allow create: if verified() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['id','uid','legacyId','at'])
+        && request.resource.data.legacyId == get(/databases/$(database)/documents/claims/$(request.auth.uid)).data.legacyId;
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    match /authMap/{uid} {
+      allow create: if verified() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id','legacyId','email','at'])
+        && get(/databases/$(database)/documents/claims/$(uid)).data.legacyId == request.resource.data.legacyId
+        && request.resource.data.email == request.auth.token.email
+        && getAfter(/databases/$(database)/documents/legacyLink/$(request.resource.data.legacyId)).data.uid == uid;
+      allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---- Nội dung ----
+    match /courses/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /{coll}/{doc} {
+      allow read: if coll in ['lessons','questions','sheets','pdfs','docs','docfiles'] && linked();
+      allow write: if coll in ['lessons','questions','sheets','pdfs','docs','docfiles'] && isAdmin();
+    }
+    match /settings/{id} {
+      allow get: if true;
+      allow list: if linked();
+      allow write: if isAdmin() || (linked() && (id == 'gp_' + me() || id == 'mseen_' + me()));
+    }
+    match /notices/{id} {
+      allow read: if linked();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    // ---- Học tập ----
+    match /attempts/{id} {
+      allow read: if linked();
+      allow create: if linked() && request.resource.data.user == me();
+      allow update: if isAdmin() || (linked() && resource.data.user == me() && request.resource.data.user == me());
+      allow delete: if isAdmin();
+    }
+    match /medals/{id} {
+      allow read: if linked();
+      allow create: if linked() && request.resource.data.user == me();
+      allow update: if linked() && resource.data.user == me() && request.resource.data.user == me();
+      allow delete: if isAdmin();
+    }
+    match /enroll/{eid} {
+      allow read: if linked();
+      allow create: if isAdmin();
+      allow create: if redeemOk(eid);
+      allow update, delete: if isAdmin();
+    }
+    match /codes/{id} {
+      allow get: if linked();
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (linked() && resource.data.usedBy == ''
+        && request.resource.data.usedBy == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt']));
+    }
+    match /orders/{id} {
+      allow create: if linked() && request.resource.data.user == me();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---- Phiên, thiết bị, nhật ký ----
+    match /sessions/{k} {
+      allow get: if linked() && (resource == null || resource.data.user == me() || isStaff());
+      allow create, update: if linked() && request.resource.data.user == me()
+        && (k == me() || k == me() + '_pc' || k == me() + '_mb')
+        && (resource == null || resource.data.user == me());
+      allow delete: if isAdmin();
+    }
+    match /devices/{id} {
+      allow get: if linked() && (id == me() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if linked() && (id == me() || isAdmin());
+      allow update: if isAdmin() || (linked() && id == me()
+        && slotOk(resource.data, request.resource.data, 'pc')
+        && slotOk(resource.data, request.resource.data, 'mb'));
+      allow delete: if isAdmin();
+    }
+    match /logins/{id} {
+      allow create: if linked() && request.resource.data.user == me();
+      allow read: if isAdmin();
+    }
+
+    // ---- Chat ----
+    match /chats/{id} {
+      allow read: if isStaff() || (linked() && resource.data.user == me());
+      allow create, update: if isStaff() || (linked() && id == me() && request.resource.data.user == me());
+      allow delete: if isAdmin();
+    }
+    match /chatmsgs/{id} {
+      allow read: if isStaff() || (linked() && resource.data.thread == me());
+      allow create: if isStaff() || (linked() && request.resource.data.thread == me() && request.resource.data.from == 'u');
+      allow delete: if isAdmin();
+    }
+  }
+}
+`;
+const _set3=VIEWS.set;
+VIEWS.set=function(){const r=_set3.apply(this,arguments);
+  if(S.user&&S.user.role==='admin'&&DB.app&&$('#main'))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><h3>Bảo mật tài khoản (Firebase Authentication)</h3><p class="mu sm">Dùng khi nâng cấp bảo mật. Thứ tự: (1) mọi quản trị/phó quản trị liên kết Gmail, (2) bấm Kiểm tra, (3) Chuyển mã băm, (4) thử Rules nghiêm ngặt trong Rules Playground rồi mới Publish.</p><div id="secout" class="sm mono" style="white-space:pre-wrap;margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" data-act="secdiag">Chẩn đoán đăng nhập</button><button class="btn o" data-act="secself">Tự kiểm tra Rules</button><button class="btn o" data-act="secscan">Kiểm tra trạng thái</button><button class="btn" data-act="secmig">Chuyển mã băm sang khu bảo mật</button><button class="btn o" data-act="secrules">Sao chép Rules nghiêm ngặt</button></div></div>`);
+  return r};
+ACT.secrules=()=>{(navigator.clipboard?navigator.clipboard.writeText(RULES_STRICT):Promise.reject()).then(()=>toast('Đã sao chép Rules nghiêm ngặt'),()=>prompt('Sao chép Rules:',RULES_STRICT))};
+ACT.secdiag=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang chẩn đoán…';const L=[];
+  try{const{auth}=await fbAuth(),u=auth.currentUser;
+    if(!u)L.push('Firebase Auth: CHƯA đăng nhập (đang dùng phiên cũ, hãy đăng xuất rồi đăng nhập bằng Gmail)');
+    else{const t=await u.getIdTokenResult(true);L.push('Firebase Auth: '+u.email+' | uid='+u.uid+' | email_verified trong token='+t.claims.email_verified);
+      try{const mp=await DB.get('authMap',u.uid);L.push('authMap/'+u.uid+': '+(mp?'CÓ, legacyId='+mp.legacyId:'KHÔNG CÓ (id tài liệu phải đúng bằng uid ở trên)'))}catch(e){L.push('authMap: lỗi '+(e.code||e.message))}}
+  }catch(e){L.push('Auth lỗi: '+(e.code||e.message))}
+  for(const c of ['diagAuth','diagLinked','diagAdmin']){try{await DB.get(c,'x');L.push(c+': ĐƯỢC PHÉP')}catch(e){L.push(c+': BỊ TỪ CHỐI ('+(e.code||e.message)+')')}}
+  o.textContent=L.join('\n')};
+ACT.secself=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang kiểm tra Rules…';
+  const me=S.user.id,adm=S.user.role==='admin',stf=isStaff(S.user),R=[];let bad=0;
+  const t=async(n,f,exp)=>{let ok;try{await f();ok=true}catch(e){ok=false}if(ok!==exp)bad++;R.push((ok===exp?'ĐẠT ':'LỖI ')+n+': '+(ok?'được phép':'bị chặn')+' (cần: '+(exp?'được phép':'bị chặn')+')')};
+  for(const c of ['users','courses','lessons','questions','attempts','enroll','notices','settings','medals'])await t('Đọc '+c,()=>DB.list(c),true);
+  await t('Đọc userSecrets',()=>DB.get('userSecrets',me),false);
+  for(const c of ['codes','logins','devices','authMap','orders'])await t('Danh sách '+c,()=>DB.list(c),adm);
+  await t('Danh sách chats',()=>DB.list('chats'),stf);
+  await t('Ghi enroll không có mã',async()=>{await DB.put('enroll','selftest_tmp',{user:me,courseId:'__x',at:0});try{await DB.del('enroll','selftest_tmp')}catch(e){}},adm);
+  o.textContent=(bad?'CÓ '+bad+' MỤC LỖI, hãy quay về Rules chuyển tiếp và gửi kết quả này cho người hỗ trợ.':'TẤT CẢ ĐẠT')+'\n'+R.join('\n')};
+ACT.secscan=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang kiểm tra…';
+  try{const[us,mp]=await Promise.all([DB.list('users'),DB.list('authMap')]);
+    const by=new Map(mp.map(x=>[x.legacyId,x])),st=us.filter(u=>!isStaff(u)),sf=us.filter(isStaff),unl=sf.filter(u=>!by.has(u.id)).map(u=>u.id),nh=us.filter(u=>u.hash).length;
+    let ll='?',gi='?';try{ll=(await DB.list('legacyLink')).length;gi=(await DB.list('gmailIndex')).length}catch(e){}
+    o.textContent=`Học viên đã liên kết Gmail: ${st.filter(u=>by.has(u.id)).length}/${st.length}\nQuản trị/phó quản trị đã liên kết: ${sf.length-unl.length}/${sf.length}${unl.length?'  ⚠ CHƯA LIÊN KẾT: '+unl.join(', '):''}\nHồ sơ còn mã băm công khai: ${nh}\nKhóa liên kết legacyLink/gmailIndex: ${ll}/${gi} (sau khi chuyển phải bằng số tài khoản đã liên kết: ${mp.length})`}
+  catch(e){o.textContent='Không kiểm tra được: '+(e.code||e.message)}};
+ACT.secmig=async()=>{if(S.user.role!=='admin')return;
+  if(!confirm('Chuyển mã băm mật khẩu sang khu bảo mật và gỡ khỏi hồ sơ công khai?\nMật khẩu không bị mất. Nên làm khi ít học viên đang dùng.'))return;
+  const o=$('#secout');o.textContent='Đang chuyển…';
+  try{const[us,mp]=await Promise.all([DB.list('users'),DB.list('authMap')]);let n=0,k=0;
+    for(const u of us){const c={...u};let dirty=false;
+      if(u.hash){await DB.put('userSecrets',u.id,{hash:u.hash});n++}
+      for(const f of ['hash','gmail','gmailNorm','authUid','gmailAt'])if(f in c){delete c[f];dirty=true}
+      if(dirty)await DB.put('users',u.id,c)}
+    for(const a of mp){const nm=gmNorm(a.email),t=a.at||Date.now();await DB.put('legacyLink',a.legacyId,{uid:a.id,at:t});if(nm)await DB.put('gmailIndex',nm,{uid:a.id,legacyId:a.legacyId,at:t});k++}
+    o.textContent=`Xong. Đã chuyển ${n} mã băm sang userSecrets và tạo ${k} khóa liên kết.`;toast('Đã chuyển mã băm')}
+  catch(e){o.textContent='Lỗi giữa chừng: '+(e.code||e.message)+'. Có thể chạy lại an toàn.'}};
 /* ---------- 3. Chat trực tiếp học viên ↔ quản trị viên ---------- */
 let CH={m:[],ix:[],all:[],t:null,open:false,off:[],first:true,lt:0};
 const chTm=at=>{const d=new Date(at),n=new Date(),t=d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===n.toDateString()?t:d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'})+' '+t};
@@ -1483,7 +1804,7 @@ function kxChatInit(){
   const d=document.getElementById('fab');if(!d)return;const U=S.user.id;
   d.insertAdjacentHTML('beforeend','<button class="fabbtn fc" data-act="chtoggle" title="Chat trực tiếp với quản trị viên" aria-label="Chat trực tiếp với quản trị viên"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg><i class="cbd" id="cbd" hidden></i></button><div id="kxchat" hidden></div>');
   CH.off.forEach(f=>{try{f()}catch(e){}});CH.first=true;CH.m=[];
-  CH.off=[DB.watch('chatmsgs',l=>{
+  CH.off=[DB.watchWhere('chatmsgs','thread',U,l=>{
     const mine=l.filter(m=>m.thread===U).sort((a,b)=>a.at-b.at),fresh=CH.first?[]:mine.filter(m=>m.from==='a'&&!CH.m.some(x=>x.id===m.id));
     CH.m=mine;CH.first=false;
     if(CH.open){const la=mine.filter(m=>m.from==='a').pop();if(la&&la.at>chSeen('u',U))localStorage.setItem(chSeenK('u',U),la.at);chStuMsgs()}
@@ -1740,7 +2061,7 @@ const LAND_DEF={k:'GÓI HỌC / ÔN TẬP',h1:'Học có kế hoạch.',h2:'Chi 
  {name:'Học thử',sub:'Thử cách học, tìm nhịp của bạn',price:'0đ',unit:'không cần thanh toán',badge:'Bắt đầu miễn phí',m1:'Khám phá miễn phí',m2:'Free',desc:'Học thử trước. Chọn gói trả phí khi bạn muốn ôn sâu hơn.',pick:0,days:0,items:['Hướng dẫn kiến thức theo chương','20 câu luyện mỗi ngày','1 đề thi thử mỗi tuần'],note:'Lưu kết quả và số câu sai trên tài khoản.',cta:'Bắt đầu miễn phí',foot:'Nâng cấp khi bạn sẵn sàng'},
  {name:'Một môn',sub:'Cho một mục tiêu rõ ràng',price:'7.000đ',unit:'thanh toán một lần',badge:'Chọn môn bạn cần',m1:'1 môn tự chọn',m2:'30 ngày',desc:'Tập trung đúng môn bạn cần ôn trong 30 ngày.',pick:1,days:30,items:FEAT3,note:'30 ngày tính từ lúc kích hoạt.',cta:'Chọn môn của mình',foot:'Không tự động gia hạn'},
  {name:'Combo học kỳ',sub:'Đủ cho nhóm môn bạn đang học',price:'19.000đ',unit:'thanh toán một lần',badge:'Chỉ 4.750đ/môn',m1:'4 môn tự chọn',m2:'30 ngày',desc:'Chọn 4 môn đúng lịch học của bạn. Đầy đủ tính năng, dùng chung 30 ngày.',pick:4,days:30,feat:1,items:FEAT3,note:'Tiết kiệm 9.000đ so với mua lẻ 4 môn cùng thời hạn.',cta:'Chọn 4 môn của mình',foot:'Không tự động gia hạn'}]};
-async function landing(){let o={};try{o=(await DB.list('settings')).find(x=>x.id==='landing')||{}}catch(e){}const b=JSON.parse(JSON.stringify(LAND_DEF));return{...b,...o,plans:(o.plans&&o.plans.length?o.plans:b.plans).map(p=>({items:[],...p}))}}
+async function landing(){let o={};try{o=(await DB.get('settings','landing'))||{}}catch(e){}const b=JSON.parse(JSON.stringify(LAND_DEF));return{...b,...o,plans:(o.plans&&o.plans.length?o.plans:b.plans).map(p=>({items:[],...p}))}}
 
 /* --- Giao diện trang gói (dùng chung cho học viên và bản xem trước) --- */
 const LB=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
