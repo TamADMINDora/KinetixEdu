@@ -555,15 +555,7 @@ const czCtx=el=>{const c=el.closest&&el.closest('.cz');if(!c)return null;
   if(c.dataset.cz==='p'&&PR&&PR.qs[PR.i]){const q=PR.qs[PR.i];return{q,a:PR.ans[q.id],lock:!!PR.done[q.id],set:v=>{PR.ans[q.id]=v;practice()}}}
   return null};
 const czMove=(q,a,w,s)=>{a=q.ans.map((_,i)=>(a&&a[i]!=null?a[i]:null));const o=a.indexOf(w),prev=s!=null?a[s]:null;if(o>=0)a[o]=null;if(s==null){s=a.indexOf(null);if(s<0)return null}a[s]=w;if(o>=0&&o!==s&&prev!=null)a[o]=prev;return a};
-ACT.czpick=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;const n=czMove(c.q,c.a,+d.w,null);if(!n)return toast('Các ô trống đã đầy. Bấm vào một từ đã điền để gỡ ra.');c.set(n)};
-ACT.czrm=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;const a=c.q.ans.map((_,i)=>(c.a&&c.a[i]!=null?c.a[i]:null));a[+d.s]=null;c.set(a)};
-ACT.czclr=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;c.set(c.q.ans.map(()=>null))};
-document.addEventListener('dragstart',e=>{const t=e.target.closest&&e.target.closest('.cz [data-w],.cz [data-cw]');if(!t)return;e.dataTransfer.setData('text/plain','cz:'+(t.dataset.w!=null?t.dataset.w:t.dataset.cw));e.dataTransfer.effectAllowed='move'});
-document.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s:not(.ok2):not(.bad2),.cz .cz-bank');if(t){e.preventDefault();t.classList.add('over')}});
-document.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s,.cz .cz-bank');if(t)t.classList.remove('over')});
-document.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s,.cz .cz-bank');if(!t)return;t.classList.remove('over');const m=/^cz:(\d+)$/.exec(e.dataTransfer.getData('text/plain')||'');if(!m)return;e.preventDefault();const c=czCtx(t);if(!c||c.lock)return;const w=+m[1];
-  if(t.classList.contains('cz-bank')){const a=c.q.ans.map((_,i)=>(c.a&&c.a[i]!=null?c.a[i]:null)),o=a.indexOf(w);if(o>=0){a[o]=null;c.set(a)}return}
-  const n=czMove(c.q,c.a,w,+t.dataset.slot);if(n)c.set(n)});
+
 const sha=async s=>{if(crypto.subtle)return[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return'x'+h};
 const mmss=ms=>{ms=Math.max(0,ms/1000|0);return String(ms/60|0).padStart(2,'0')+':'+String(ms%60).padStart(2,'0')};
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2800)}
@@ -956,6 +948,15 @@ const grade=(q,a)=>q.cloze?czGrade(q,a):q.part==1?(a===q.ans?1:0):q.part==2?[0,.
 const isAns=(q,a)=>q.cloze?!!a&&a.some(v=>v!=null):q.part==1?a!=null:q.part==2?!!a&&a.some(v=>v!=null):!!norm(a);
 const fa=(q,a)=>a==null?'chưa trả lời':q.cloze?q.ans.map((_,i)=>a[i]!=null?q.bank[a[i]]:'—').join(', '):q.part==1?'ABCD'[a]:q.part==2?a.map((v,i)=>'abcd'[i]+':'+(v==null?'-':v?'Đ':'S')).join(' '):a;
 const fc=q=>q.cloze?q.ans.join(', '):q.part==1?'ABCD'[q.ans]:q.part==2?q.ans.map((v,i)=>'abcd'[i]+':'+(v?'Đ':'S')).join(' '):q.ans;
+ACT.czpick=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;const n=czMove(c.q,c.a,+d.w,null);if(!n)return toast('Các ô trống đã đầy. Bấm vào một từ đã điền để gỡ ra.');c.set(n)};
+ACT.czrm=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;const a=c.q.ans.map((_,i)=>(c.a&&c.a[i]!=null?c.a[i]:null));a[+d.s]=null;c.set(a)};
+ACT.czclr=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;c.set(c.q.ans.map(()=>null))};
+document.addEventListener('dragstart',e=>{const t=e.target.closest&&e.target.closest('.cz [data-w],.cz [data-cw]');if(!t)return;e.dataTransfer.setData('text/plain','cz:'+(t.dataset.w!=null?t.dataset.w:t.dataset.cw));e.dataTransfer.effectAllowed='move'});
+document.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s:not(.ok2):not(.bad2),.cz .cz-bank');if(t){e.preventDefault();t.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s,.cz .cz-bank');if(t)t.classList.remove('over')});
+document.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s,.cz .cz-bank');if(!t)return;t.classList.remove('over');const m=/^cz:(\d+)$/.exec(e.dataTransfer.getData('text/plain')||'');if(!m)return;e.preventDefault();const c=czCtx(t);if(!c||c.lock)return;const w=+m[1];
+  if(t.classList.contains('cz-bank')){const a=c.q.ans.map((_,i)=>(c.a&&c.a[i]!=null?c.a[i]:null)),o=a.indexOf(w);if(o>=0){a[o]=null;c.set(a)}return}
+  const n=czMove(c.q,c.a,w,+t.dataset.slot);if(n)c.set(n)});
 ACT.start=async d=>{
   const c=(await DB.list('courses')).find(x=>x.id===d.c),all=await DB.list('questions'),qs=[];let l=null;
   if(d.l){l=(await DB.list('lessons')).find(x=>x.id===d.l);[1,2,3].forEach(p=>{const g=all.filter(q=>q.lessonId===l.id&&q.part===p).sort((a,b)=>a.at-b.at);qs.push(...(l.shuf?shuffle(g):g))})}
