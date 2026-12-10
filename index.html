@@ -520,6 +520,27 @@ tr.rv-row.s-bad td{background:rgba(239,68,68,.14);font-weight:700}
 .cz-bank.over{border-color:var(--g)}
 .cz-w{padding:8px 16px;border-radius:99px;border:1px solid var(--ln);background:var(--sf);color:var(--tx);font:inherit;font-weight:650;cursor:grab;transition:transform .15s,border-color .15s}
 .cz-w:hover{border-color:var(--g);transform:translateY(-1px)}
+.pp{--ac1:#c4b5fd;--ac2:#8b6cf6;--agl:rgba(160,130,255,.5)}
+.pp .ey{color:var(--ac1);text-shadow:0 0 14px var(--agl)}
+.pp .chk span:before{color:var(--ac1);text-shadow:0 0 10px var(--agl)}
+.pp h1 span{color:var(--ac1);background:linear-gradient(90deg,var(--ac1),var(--ac2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px var(--agl))}
+.pp .pcd{--c1:#2f2766;--c2:#151a2f;--ang:160deg;--gl:rgba(150,120,240,.34);--gl2:rgba(150,120,240,.18);background:linear-gradient(var(--ang),var(--c1),var(--c2));border:1px solid color-mix(in srgb,var(--c1) 55%,rgba(255,255,255,.4));box-shadow:0 0 26px -6px var(--gl),0 14px 44px -18px var(--gl2);transition:box-shadow .25s,transform .25s}
+.pp .pcd:hover{box-shadow:0 0 36px -4px var(--gl),0 18px 52px -16px var(--gl2);transform:translateY(-2px)}
+.pp .pcd.hl{background:linear-gradient(var(--ang),var(--c1),var(--c2));border-color:color-mix(in srgb,var(--c1) 45%,rgba(255,255,255,.55));box-shadow:0 0 36px -4px var(--gl),0 20px 58px -16px var(--gl2)}
+.pp .fc{--c1:#5b44c8;--c2:#1d1946;--ang:165deg;--gl:rgba(150,120,240,.55);--gl2:rgba(150,120,240,.3);background:linear-gradient(var(--ang),var(--c1),var(--c2));border:1px solid color-mix(in srgb,var(--c1) 50%,rgba(255,255,255,.5));box-shadow:0 0 48px -6px var(--gl),0 30px 70px -20px var(--gl2)}
+.pp .ic{background:rgba(255,255,255,.08);box-shadow:0 0 12px -3px var(--gl)}
+.pp .nb{background:rgba(0,0,0,.24)}
+.pp .bt{background:color-mix(in srgb,var(--c1,#7c5cf0) 22%,#fff);color:color-mix(in srgb,var(--c2,#1d1946) 75%,#000);box-shadow:0 0 20px -4px var(--gl,rgba(150,120,240,.5))}
+.pp .bt.dk{background:rgba(0,0,0,.28);color:var(--pt);border:1px solid rgba(255,255,255,.2);box-shadow:none}
+.pp .bt.dk:hover{border-color:rgba(255,255,255,.5);box-shadow:0 0 18px -4px var(--gl)}
+.pp .pill,.pp .hl .ct .bg{box-shadow:0 0 14px -3px var(--gl)}
+.gsel{margin:10px 0 4px}.gsel .grow{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.gsel .gc{display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:600}
+.gsel input[type=color]{width:46px;height:34px;padding:2px;border-radius:8px;cursor:pointer}
+.gsel input[type=range]{width:120px;padding:0}
+.gsel .gprev{width:92px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
+.gsel .gsw{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.gsel .swb{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.55);cursor:pointer;padding:0;transition:transform .15s}.gsel .swb:hover{transform:scale(1.12)}
 </style>
 </head>
 <body>
@@ -1782,7 +1803,7 @@ ACT.dview=async d=>{const x=(S.docs||{})[d.i];if(!x||!(x.blocks||[]).length)retu
   const att=x.link||x.nch?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="dview0" data-i="${x.id}">Mở tệp đính kèm</button><button class="btn o sm" data-act="ddl" data-i="${x.id}">Tải xuống</button></div>`:'';dmodal(x,`<div style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px">${x.desc?`<p class="mu" style="margin:0">${esc(x.desc)}</p>`:''}${parts.join('')}${att}</div>`)};
 /* ===== Gói học & đăng ký ===== */
 const FEAT3=['Luyện câu hỏi, đáp án và lời giải','Thi thử, thẻ nhớ và Chơi & chinh phục','Ôn phần yếu và kế hoạch đến ngày thi'];
-const LAND_DEF={k:'GÓI HỌC / ÔN TẬP',h1:'Học có kế hoạch.',h2:'Chi phí nhẹ nhàng.',intro:'Bắt đầu miễn phí. Ôn một môn chỉ từ **7.000đ**, hoặc chọn combo nhiều môn để tiết kiệm hơn. Mỗi gói dùng trong 30 ngày kể từ khi kích hoạt.',t1:'Thanh toán một lần',t2:'Không tự gia hạn',pay:'Sau khi gửi đăng ký, quản trị viên sẽ liên hệ hướng dẫn thanh toán và kích hoạt bài ôn cho bạn.',fl:'',fb:'ĐỀ XUẤT',se:'MỌI GÓI ĐỀU Ở ĐÂY',st:'Chọn nhịp học của bạn.',sn:'Không cần mua nhiều hơn điều bạn cần.',fn:'',plans:[
+const LAND_DEF={k:'GÓI HỌC / ÔN TẬP',h1:'Học có kế hoạch.',h2:'Chi phí nhẹ nhàng.',intro:'Bắt đầu miễn phí. Ôn một môn chỉ từ **7.000đ**, hoặc chọn combo nhiều môn để tiết kiệm hơn. Mỗi gói dùng trong 30 ngày kể từ khi kích hoạt.',t1:'Thanh toán một lần',t2:'Không tự gia hạn',pay:'Sau khi gửi đăng ký, quản trị viên sẽ liên hệ hướng dẫn thanh toán và kích hoạt bài ôn cho bạn.',fl:'',fb:'ĐỀ XUẤT',ac1:'#c4b5fd',ac2:'#8b6cf6',se:'MỌI GÓI ĐỀU Ở ĐÂY',st:'Chọn nhịp học của bạn.',sn:'Không cần mua nhiều hơn điều bạn cần.',fn:'',plans:[
  {name:'Học thử',sub:'Thử cách học, tìm nhịp của bạn',price:'0đ',unit:'không cần thanh toán',badge:'Bắt đầu miễn phí',m1:'Khám phá miễn phí',m2:'Free',desc:'Học thử trước. Chọn gói trả phí khi bạn muốn ôn sâu hơn.',pick:0,days:0,items:['Hướng dẫn kiến thức theo chương','20 câu luyện mỗi ngày','1 đề thi thử mỗi tuần'],note:'Lưu kết quả và số câu sai trên tài khoản.',cta:'Bắt đầu miễn phí',foot:'Nâng cấp khi bạn sẵn sàng'},
  {name:'Một môn',sub:'Cho một mục tiêu rõ ràng',price:'7.000đ',unit:'thanh toán một lần',badge:'Chọn môn bạn cần',m1:'1 môn tự chọn',m2:'30 ngày',desc:'Tập trung đúng môn bạn cần ôn trong 30 ngày.',pick:1,days:30,items:FEAT3,note:'30 ngày tính từ lúc kích hoạt.',cta:'Chọn môn của mình',foot:'Không tự động gia hạn'},
  {name:'Combo học kỳ',sub:'Đủ cho nhóm môn bạn đang học',price:'19.000đ',unit:'thanh toán một lần',badge:'Chỉ 4.750đ/môn',m1:'4 môn tự chọn',m2:'30 ngày',desc:'Chọn 4 môn đúng lịch học của bạn. Đầy đủ tính năng, dùng chung 30 ngày.',pick:4,days:30,feat:1,items:FEAT3,note:'Tiết kiệm 9.000đ so với mua lẻ 4 môn cùng thời hạn.',cta:'Chọn 4 môn của mình',foot:'Không tự động gia hạn'}]};
@@ -1793,11 +1814,30 @@ const LB=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
 const LSH=(a,b)=>{const k='sg'+a.slice(1);return`<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M20 3l14 5v10c0 9-6 16-14 19C12 34 6 27 6 18V8z" fill="url(#${k})" stroke="rgba(255,255,255,.35)"/><path d="M14 20l4 4 8-9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
 const L_BOOK='<svg viewBox="0 0 24 24" fill="none" stroke="#cfd5ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v14M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z"/></svg>';
 const L_SPARK='<svg viewBox="0 0 24 24" fill="none" stroke="#e8dcff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/></svg>';
+/* --- Màu gradient + phát sáng --- */
+const PRESETS=[
+ {n:'Tím',c1:'#5b44c8',c2:'#1d1946',a1:'#c4b5fd',a2:'#8b6cf6'},
+ {n:'Xanh dương',c1:'#2563eb',c2:'#0f1d4d',a1:'#93c5fd',a2:'#3b82f6'},
+ {n:'Hồng',c1:'#db2777',c2:'#3b0f2e',a1:'#f9a8d4',a2:'#ec4899'},
+ {n:'Cam',c1:'#ea580c',c2:'#3b1a0a',a1:'#fdba74',a2:'#f97316'},
+ {n:'Xanh lá',c1:'#16a34a',c2:'#0a2e1a',a1:'#86efac',a2:'#22c55e'},
+ {n:'Xanh ngọc',c1:'#0891b2',c2:'#082f3a',a1:'#67e8f9',a2:'#06b6d4'},
+ {n:'Đỏ',c1:'#dc2626',c2:'#3b0d0d',a1:'#fca5a5',a2:'#ef4444'},
+ {n:'Vàng',c1:'#ca8a04',c2:'#3a2a05',a1:'#fde047',a2:'#eab308'}];
+const PD_F=['#5b44c8','#1d1946',165],PD_N=['#2f2766','#151a2f',160];
+const hex6=(c,d)=>/^#[0-9a-f]{6}$/i.test(String(c||''))?String(c):d;
+const angOf=(a,d)=>(a===undefined||a===null||a===''||isNaN(+a))?d:Math.min(360,Math.max(0,Math.round(+a)));
+const rgb6=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lum6=h=>{const[r,g,b]=rgb6(h);return .299*r+.587*g+.114*b};
+const glowC=(c1,c2,al)=>{const h=lum6(c1)>=lum6(c2)?c1:c2,v0=rgb6(h),k=Math.max(1,175/(Math.max(...v0)||1)),[r,g,b]=v0.map(v=>{v=Math.min(255,v*k);return Math.round(v+(255-v)*.1)});return`rgba(${r},${g},${b},${al})`};
+const plC=p=>{const d=p.feat?PD_F:PD_N;return{c1:hex6(p.c1,d[0]),c2:hex6(p.c2,d[1]),ang:angOf(p.ang,d[2])}};
+const plStyle=p=>{const c=plC(p);return`--c1:${c.c1};--c2:${c.c2};--ang:${c.ang}deg;--gl:${glowC(c.c1,c.c2,p.feat?.55:.34)};--gl2:${glowC(c.c1,c.c2,p.feat?.3:.18)}`};
+const acStyle=L=>{const a1=hex6(L.ac1,'#c4b5fd'),a2=hex6(L.ac2,'#8b6cf6');return`--ac1:${a1};--ac2:${a2};--agl:${glowC(a1,a2,.55)}`};
 function LH(L,prev){
   const act=prev?'plnone':'plreg',ps=L.plans||[],fp=ps.find(p=>p.feat)||ps[ps.length-1];
-  const card=(p,i)=>`<div class="pcd${p.feat?' hl':''}"><div class="ct"><span class="ic">${p.feat?L_SPARK:L_BOOK}</span>${p.badge?`<span class="bg">${esc(p.badge)}</span>`:''}</div><h3>${esc(p.name)}</h3><div class="sb2">${esc(p.sub)}</div><div class="pp1">${esc(p.price)}</div><div class="pu">${esc(p.unit)}</div>${p.m1||p.m2?`<div class="mr"><b>${esc(p.m1||'')}</b><span>${esc(p.m2||'')}</span></div>`:''}${p.desc?`<p class="ds">${esc(p.desc)}</p>`:''}<ul class="ft">${(p.items||[]).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${p.note?`<div class="nb">${esc(p.note)}</div>`:''}<button class="bt${p.feat?'':' dk'}" data-act="${act}" data-i="${i}" type="button">${esc(p.cta||'Đăng ký')}</button>${p.foot?`<div class="fo">${esc(p.foot)}</div>`:''}</div>`;
-  const hero=fp?`<div class="fc"><div class="t1"><span>${esc((L.fl||fp.name).toUpperCase())}</span>${L.fb?`<span class="pill">✧ ${esc(L.fb)}</span>`:''}</div><p class="sb">${esc(fp.sub)}</p><div class="pr">${esc(fp.price)}</div><div class="pe">${esc(fp.unit)}</div>${fp.pick||fp.days?`<div class="st">${fp.pick?`<span><b>${fp.pick}</b>môn tự chọn</span>`:''}${fp.days?`<span><b>${fp.days}</b>ngày sử dụng</span>`:''}</div>`:''}<div class="sh">${LSH('#d9822b','#8a3b1a')}${LSH('#2aa198','#1f4f6b')}${LSH('#e0763a','#8a3b3b')}${LSH('#5fb46a','#2a6b5a')}</div><button class="bt" data-act="${act}" data-i="${ps.indexOf(fp)}" type="button">${esc(fp.cta||'Đăng ký')}</button>${fp.note?`<div class="nt">${esc(fp.note)}</div>`:''}</div>`:'';
-  return`<div class="pp"><div class="ph"><div><div class="ey">${esc(L.k)}</div><h1>${esc(L.h1)}<span>${esc(L.h2)}</span></h1><p class="lead">${LB(L.intro)}</p><div class="chk">${[L.t1,L.t2].filter(Boolean).map(c=>`<span>${esc(c)}</span>`).join('')}</div>${SITE.zalo?`<button class="zl" data-act="${prev?'plnone':'zalo'}" type="button">Cần chọn gói? Nhắn Zalo ${esc(SITE.zalo)}</button>`:''}</div>${hero}</div><div class="sec"><div><div class="ey">${esc(L.se)}</div><h2>${esc(L.st)}</h2></div>${L.sn?`<div class="sn">${esc(L.sn)}</div>`:''}</div><div class="pg">${ps.map(card).join('')||'<p class="fn">Chưa có gói nào.</p>'}</div>${L.fn?`<p class="fn">${esc(L.fn)}</p>`:''}</div>`;
+  const card=(p,i)=>`<div class="pcd${p.feat?' hl':''}" style="${plStyle(p)}"><div class="ct"><span class="ic">${p.feat?L_SPARK:L_BOOK}</span>${p.badge?`<span class="bg">${esc(p.badge)}</span>`:''}</div><h3>${esc(p.name)}</h3><div class="sb2">${esc(p.sub)}</div><div class="pp1">${esc(p.price)}</div><div class="pu">${esc(p.unit)}</div>${p.m1||p.m2?`<div class="mr"><b>${esc(p.m1||'')}</b><span>${esc(p.m2||'')}</span></div>`:''}${p.desc?`<p class="ds">${esc(p.desc)}</p>`:''}<ul class="ft">${(p.items||[]).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${p.note?`<div class="nb">${esc(p.note)}</div>`:''}<button class="bt${p.feat?'':' dk'}" data-act="${act}" data-i="${i}" type="button">${esc(p.cta||'Đăng ký')}</button>${p.foot?`<div class="fo">${esc(p.foot)}</div>`:''}</div>`;
+  const hero=fp?`<div class="fc" style="${plStyle(fp)}"><div class="t1"><span>${esc((L.fl||fp.name).toUpperCase())}</span>${L.fb?`<span class="pill">✧ ${esc(L.fb)}</span>`:''}</div><p class="sb">${esc(fp.sub)}</p><div class="pr">${esc(fp.price)}</div><div class="pe">${esc(fp.unit)}</div>${fp.pick||fp.days?`<div class="st">${fp.pick?`<span><b>${fp.pick}</b>môn tự chọn</span>`:''}${fp.days?`<span><b>${fp.days}</b>ngày sử dụng</span>`:''}</div>`:''}<div class="sh">${LSH('#d9822b','#8a3b1a')}${LSH('#2aa198','#1f4f6b')}${LSH('#e0763a','#8a3b3b')}${LSH('#5fb46a','#2a6b5a')}</div><button class="bt" data-act="${act}" data-i="${ps.indexOf(fp)}" type="button">${esc(fp.cta||'Đăng ký')}</button>${fp.note?`<div class="nt">${esc(fp.note)}</div>`:''}</div>`:'';
+  return`<div class="pp" style="${acStyle(L)}"><div class="ph"><div><div class="ey">${esc(L.k)}</div><h1>${esc(L.h1)}<span>${esc(L.h2)}</span></h1><p class="lead">${LB(L.intro)}</p><div class="chk">${[L.t1,L.t2].filter(Boolean).map(c=>`<span>${esc(c)}</span>`).join('')}</div>${SITE.zalo?`<button class="zl" data-act="${prev?'plnone':'zalo'}" type="button">Cần chọn gói? Nhắn Zalo ${esc(SITE.zalo)}</button>`:''}</div>${hero}</div><div class="sec"><div><div class="ey">${esc(L.se)}</div><h2>${esc(L.st)}</h2></div>${L.sn?`<div class="sn">${esc(L.sn)}</div>`:''}</div><div class="pg">${ps.map(card).join('')||'<p class="fn">Chưa có gói nào.</p>'}</div>${L.fn?`<p class="fn">${esc(L.fn)}</p>`:''}</div>`;
 }
 VIEWS.plans=async()=>{
   const L=await landing();S.L=L;
@@ -1809,10 +1849,16 @@ ACT.plnone=()=>toast('Đây là bản xem trước');
 const lpSet=(o,path,v)=>{const k=path.split('.');let c=o;for(let i=0;i<k.length-1;i++)c=c[k[i]];c[k[k.length-1]]=v};
 const LF=(p,l,v,t)=>`<div><label>${l}</label><input data-lp="${p}" value="${esc(v??'')}" ${t?`type="${t}" min="0"`:''}></div>`;
 const LT=(p,l,v,ln,r)=>`<div><label>${l}</label><textarea data-lp="${p}" ${ln?'data-lines="1"':''} rows="${r||3}">${esc(v??'')}</textarea></div>`;
+function lpGrad(p,i){
+  const c=plC(p),k='plans.'+i+'.';
+  const gp=`background:linear-gradient(${c.ang}deg,${c.c1},${c.c2});box-shadow:0 0 16px -2px ${glowC(c.c1,c.c2,.6)}`;
+  return`<div class="gsel"><label>Màu nền gradient của gói (mặc định: tím)</label><div class="grow"><label class="gc">Màu đầu <input type="color" data-lp="${k}c1" value="${c.c1}"></label><label class="gc">Màu cuối <input type="color" data-lp="${k}c2" value="${c.c2}"></label><label class="gc">Góc <input type="range" min="0" max="360" data-lp="${k}ang" value="${c.ang}"> <b data-gv="${i}">${c.ang}°</b></label><span class="gprev" data-gp="${i}" style="${gp}"></span><button type="button" class="btn o sm" data-act="lpgr" data-i="${i}" data-r="1">Đặt lại tím</button></div><div class="gsw">${PRESETS.map((q,j)=>`<button type="button" class="swb" title="${q.n}" data-act="lpgr" data-i="${i}" data-k="${j}" style="background:linear-gradient(135deg,${q.c1},${q.c2});box-shadow:0 0 12px -2px ${glowC(q.c1,q.c2,.7)}"></button>`).join('')}</div></div>`;
+}
 function lpForm(p,i,n){
   const k='plans.'+i+'.';
   return`<div class="pk"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><b>Gói ${i+1}: ${esc(p.name||'(chưa đặt tên)')} ${p.feat?'<span class="tag g">Đề xuất</span>':''}</b><span style="white-space:nowrap"><button class="btn o sm" data-act="lpmv" data-i="${i}" data-d="-1" ${i?'':'disabled'}>↑</button> <button class="btn o sm" data-act="lpmv" data-i="${i}" data-d="1" ${i<n-1?'':'disabled'}>↓</button> <button class="btn o sm" data-act="lpdup" data-i="${i}">Nhân bản</button> <button class="btn r sm" data-act="lpdel" data-i="${i}">Xóa</button></span></div>
   <div class="fg">${LF(k+'name','Tên gói',p.name)}${LF(k+'price','Giá (gõ tự do, ví dụ 25.000đ)',p.price)}${LF(k+'unit','Dòng dưới giá',p.unit)}</div>
+  ${lpGrad(p,i)}
   <div class="fg">${LF(k+'sub','Mô tả ngắn dưới tên',p.sub)}${LF(k+'badge','Nhãn góc trên (ví dụ Chỉ 4.750đ/môn)',p.badge)}${LF(k+'cta','Chữ trên nút',p.cta)}</div>
   <div class="fg">${LF(k+'m1','Dòng thông tin, vế trái',p.m1)}${LF(k+'m2','Dòng thông tin, vế phải',p.m2)}${LF(k+'pick','Số môn học viên được chọn (0 = không chọn môn)',p.pick||0,'number')}${LF(k+'days','Số ngày sử dụng (chỉ để hiển thị)',p.days||0,'number')}</div>
   ${LT(k+'desc','Đoạn mô tả',p.desc,0,2)}${LT(k+'items','Quyền lợi (mỗi dòng một ý)',(p.items||[]).join('\n'),1,4)}
@@ -1822,7 +1868,7 @@ function lpDraw(keep){
   const D=S.LD,y=window.scrollY;
   $('#main').innerHTML=`<h1>Quản lý gói học</h1>
   <div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;position:sticky;top:90px;z-index:5"><button class="btn" data-act="lpsave">Lưu thay đổi</button><button class="btn o" data-act="go" data-v="plans">Xem trang học viên</button><button class="btn r" data-act="lprst">Khôi phục mặc định</button><span class="mu sm">Sửa xong nhớ bấm Lưu. Phần xem trước ở cuối trang cập nhật ngay khi bạn gõ.</span></div>
-  <div class="card ppe"><h3>Nội dung đầu trang</h3><div class="fg">${LF('k','Dòng nhỏ trên đầu',D.k)}${LF('h1','Tiêu đề dòng 1',D.h1)}${LF('h2','Tiêu đề dòng 2 (màu nổi bật)',D.h2)}</div>${LT('intro','Giới thiệu (đặt **chữ** để in đậm)',D.intro)}<div class="fg">${LF('t1','Cam kết 1',D.t1)}${LF('t2','Cam kết 2',D.t2)}${LF('fl','Nhãn thẻ nổi bật (để trống = tên gói đề xuất)',D.fl)}${LF('fb','Nhãn "Đề xuất" trên thẻ',D.fb)}</div><div class="fg">${LF('se','Dòng nhỏ phần danh sách gói',D.se)}${LF('st','Tiêu đề phần danh sách gói',D.st)}${LF('sn','Ghi chú bên phải tiêu đề',D.sn)}</div>${LT('fn','Chú thích cuối trang (để trống nếu không cần)',D.fn)}${LT('pay','Lời nhắn sau khi học viên đăng ký (hướng dẫn thanh toán...)',D.pay)}<p class="mu sm" style="margin:6px 0 0">Số Zalo hiển thị ở trang học viên được lấy từ mục Cài đặt.</p></div>
+  <div class="card ppe"><h3>Nội dung đầu trang</h3><div class="fg">${LF('k','Dòng nhỏ trên đầu',D.k)}${LF('h1','Tiêu đề dòng 1',D.h1)}${LF('h2','Tiêu đề dòng 2 (màu nổi bật)',D.h2)}</div>${LT('intro','Giới thiệu (đặt **chữ** để in đậm)',D.intro)}<div class="fg">${LF('t1','Cam kết 1',D.t1)}${LF('t2','Cam kết 2',D.t2)}${LF('fl','Nhãn thẻ nổi bật (để trống = tên gói đề xuất)',D.fl)}${LF('fb','Nhãn "Đề xuất" trên thẻ',D.fb)}</div><div class="fg">${LF('se','Dòng nhỏ phần danh sách gói',D.se)}${LF('st','Tiêu đề phần danh sách gói',D.st)}${LF('sn','Ghi chú bên phải tiêu đề',D.sn)}</div>${LT('fn','Chú thích cuối trang (để trống nếu không cần)',D.fn)}${LT('pay','Lời nhắn sau khi học viên đăng ký (hướng dẫn thanh toán...)',D.pay)}<div class="gsel"><label>Màu nhấn của tiêu đề (gradient chữ, mặc định: tím)</label><div class="grow"><label class="gc">Màu đầu <input type="color" data-lp="ac1" value="${hex6(D.ac1,'#c4b5fd')}"></label><label class="gc">Màu cuối <input type="color" data-lp="ac2" value="${hex6(D.ac2,'#8b6cf6')}"></label><button type="button" class="btn o sm" data-act="lpac" data-r="1">Đặt lại tím</button></div><div class="gsw">${PRESETS.map((q,j)=>`<button type="button" class="swb" title="${q.n}" data-act="lpac" data-k="${j}" style="background:linear-gradient(135deg,${q.a1},${q.a2});box-shadow:0 0 12px -2px ${glowC(q.a1,q.a2,.7)}"></button>`).join('')}</div></div><p class="mu sm" style="margin:6px 0 0">Số Zalo hiển thị ở trang học viên được lấy từ mục Cài đặt.</p></div>
   <div class="card ppe"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">Các gói học (${D.plans.length})</h3><button class="btn" data-act="lpadd">+ Thêm gói mới</button></div>${D.plans.map((p,i)=>lpForm(p,i,D.plans.length)).join('')||'<p class="mu">Chưa có gói nào. Bấm "Thêm gói mới".</p>'}</div>
   <h3 style="margin:22px 0 10px">Xem trước</h3><div id="lprev">${LH(D,true)}</div>`;
   if(keep)window.scrollTo(0,y);
@@ -1831,13 +1877,16 @@ VIEWS.plansadm=async()=>{if(S.user.role!=='admin')return go('home');S.LD=await l
 document.addEventListener('input',e=>{
   const t=e.target;if(!t.dataset||t.dataset.lp==null||!S.LD||S.v!=='plansadm')return;
   const path=t.dataset.lp;let v;
-  if(t.type==='checkbox')v=t.checked?1:0;else if(t.type==='number')v=Math.max(0,+t.value||0);else if(t.dataset.lines)v=t.value.split('\n').map(s=>s.trim()).filter(Boolean);else v=t.value;
+  if(t.type==='checkbox')v=t.checked?1:0;else if(t.type==='range')v=+t.value;else if(t.type==='number')v=Math.max(0,+t.value||0);else if(t.dataset.lines)v=t.value.split('\n').map(s=>s.trim()).filter(Boolean);else v=t.value;
   lpSet(S.LD,path,v);
+  {const m=/^plans\.(\d+)\.(c1|c2|ang)$/.exec(path);if(m){const pl=S.LD.plans[+m[1]],c=plC(pl),gp=document.querySelector('[data-gp="'+m[1]+'"]'),gv=document.querySelector('[data-gv="'+m[1]+'"]');if(gp)gp.style.cssText=`background:linear-gradient(${c.ang}deg,${c.c1},${c.c2});box-shadow:0 0 16px -2px ${glowC(c.c1,c.c2,.6)}`;if(gv)gv.textContent=c.ang+'°'}}
   if(t.type==='checkbox'&&v){S.LD.plans.forEach((p,j)=>{if('plans.'+j+'.feat'!==path)p.feat=0});return lpDraw(true)}
   const pv=$('#lprev');if(pv)pv.innerHTML=LH(S.LD,true);
 });
 const lpNew=()=>({name:'Gói mới',sub:'',price:'0đ',unit:'thanh toán một lần',badge:'',m1:'',m2:'',desc:'',pick:1,days:30,items:[],note:'',cta:'Đăng ký',foot:'',feat:0});
 ACT.lpadd=()=>{S.LD.plans.push(lpNew());lpDraw();const k=document.querySelectorAll('#main .pk');if(k.length)k[k.length-1].scrollIntoView({behavior:'smooth',block:'center'})};
+ACT.lpgr=d=>{const p=S.LD.plans[+d.i];if(!p)return;if(d.r){delete p.c1;delete p.c2;delete p.ang}else{const q=PRESETS[+d.k];p.c1=q.c1;p.c2=q.c2}lpDraw(true)};
+ACT.lpac=d=>{if(d.r){delete S.LD.ac1;delete S.LD.ac2}else{const q=PRESETS[+d.k];S.LD.ac1=q.a1;S.LD.ac2=q.a2}lpDraw(true)};
 ACT.lpdel=d=>{const p=S.LD.plans[+d.i];if(!p||!confirm('Xóa gói "'+p.name+'"?'))return;S.LD.plans.splice(+d.i,1);lpDraw(true)};
 ACT.lpdup=d=>{const p=S.LD.plans[+d.i];if(!p)return;const c=JSON.parse(JSON.stringify(p));c.name+=' (bản sao)';c.feat=0;S.LD.plans.splice(+d.i+1,0,c);lpDraw(true)};
 ACT.lpmv=d=>{const a=S.LD.plans,i=+d.i,j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];lpDraw(true)};
