@@ -541,6 +541,11 @@ tr.rv-row.s-bad td{background:rgba(239,68,68,.14);font-weight:700}
 .gsel .gprev{width:92px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
 .gsel .gsw{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .gsel .swb{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.55);cursor:pointer;padding:0;transition:transform .15s}.gsel .swb:hover{transform:scale(1.12)}
+.pub-nav{display:flex;gap:4px;flex-wrap:wrap;margin:0 auto 0 28px}
+.pub-tab{background:none;border:0;padding:8px 14px;border-radius:99px;font:inherit;font-weight:650;font-size:14px;color:var(--mu);cursor:pointer;white-space:nowrap}
+.pub-tab:hover,.pub-tab.on{color:var(--tx);background:color-mix(in srgb,var(--g) 14%,transparent)}
+.pub-tab.on{box-shadow:inset 0 -2px 0 var(--g)}
+@media(max-width:760px){.public-top{height:auto!important;min-height:66px;flex-wrap:wrap;gap:6px 12px;padding:10px 0}.pub-nav{order:3;width:100%;margin:0;overflow-x:auto;flex-wrap:nowrap;padding-bottom:6px}}
 </style>
 </head>
 <body>
@@ -632,14 +637,15 @@ async function boot(){
   loginView(sessionStorage.getItem('edp_pcode')?'Đăng nhập để kích hoạt mã từ liên kết của bạn.':undefined);
 }
 async function showCase(){await loadLN();const cs=await DB.list('courses');if(!cs.length||!$('#sc'))return;$('#sc').innerHTML=`<div style="max-width:1100px;margin:30px auto 0;padding:0 16px 40px"><h2 style="margin:0 0 14px">Danh sách bài ôn đang mở</h2><div class="cg">${cs.map(c=>courseCard(c,'guest')).join('')}</div></div>`}
-async function loginView(msg){document.body.classList.remove('nocopy');
-  const first=!(await DB.list('users')).length;
-  document.body.innerHTML=`<div class="login-page">
-    <header class="public-top">
-      <div class="brand">${brand()}${badge()}</div>
-      <div class="public-actions"><span class="public-note">Không gian học tập và luyện thi</span><button id="themeToggle" class="theme-toggle" data-act="theme" type="button">🌙 <span>Tối</span></button></div>
-    </header>
-    <div class="login-layout">
+/* ===== Trang công khai: ai truy cập cũng xem được; đăng nhập mới học, xem bảng xếp hạng... ===== */
+const PUBT=[['home','Trang chủ'],['courses','Bài ôn'],['plans','Gói học'],['docs','Tài liệu',1],['rank','Bảng xếp hạng',1]];
+const PUB={tab:'home',first:false,msg:''};
+const pubLock=(t,why)=>`<div class="card" style="max-width:560px;margin:60px auto;text-align:center;padding:36px"><div style="font-size:42px" aria-hidden="true">🔒</div><h2 style="margin:10px 0 6px">${t}</h2><p class="mu">${why}</p><p class="mu sm">Chưa có tài khoản? Xem mục <b>Gói học</b>${SITE.zalo?' hoặc nhắn Zalo '+esc(SITE.zalo):''} để được hướng dẫn.</p><button class="btn" data-act="gologin" style="margin-top:8px">Đăng nhập</button></div>`;
+async function pubRender(){
+  const m=$('#pubmain');if(!m)return;const t=PUB.first?'home':PUB.tab;
+  document.querySelectorAll('.pub-tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  if(t==='home'){
+    m.innerHTML=`<div class="login-layout">
       <section class="login-intro">
         <div class="eyebrow">KINETIX EDU · HỌC CHỦ ĐỘNG</div>
         <h1>Học hết sức – Thi hết mình<br><span>Điểm cao hết ý</span></h1>
@@ -652,24 +658,62 @@ async function loginView(msg){document.body.classList.remove('nocopy');
         <div class="login-orbit" aria-hidden="true"><span>KE</span><i></i><i></i><i></i></div>
       </section>
       <section class="login-panel">
-        <div class="login-panel-head"><span class="eyebrow">CHÀO MỪNG BẠN</span><h2>${first?'Khởi tạo không gian':'Đăng nhập'}</h2><p>${first?'Tạo tài khoản quản trị đầu tiên để bắt đầu.':'Đăng nhập để tiếp tục hành trình học tập của bạn.'}</p></div>
-        ${msg?`<div class="card bad" style="padding:12px">${esc(msg)}</div>`:''}
-        <form class="card login-form" data-f="${first?'setup':'login'}">${first?'<div class="field"><label>Họ tên</label><input name="name" required placeholder="Nhập họ tên"></div>':''}
+        <div class="login-panel-head"><span class="eyebrow">CHÀO MỪNG BẠN</span><h2>${PUB.first?'Khởi tạo không gian':'Đăng nhập'}</h2><p>${PUB.first?'Tạo tài khoản quản trị đầu tiên để bắt đầu.':'Đăng nhập để học, làm bài và xem bảng xếp hạng.'}</p></div>
+        ${PUB.msg?`<div class="card bad" style="padding:12px">${esc(PUB.msg)}</div>`:''}
+        <form class="card login-form" data-f="${PUB.first?'setup':'login'}">${PUB.first?'<div class="field"><label>Họ tên</label><input name="name" required placeholder="Nhập họ tên"></div>':''}
           <div class="field"><label>Tên đăng nhập</label><input name="user" required pattern="[A-Za-z0-9._\\-]+" autocomplete="username" placeholder="Tên đăng nhập"></div>
           <div class="field"><label>Mật khẩu</label><input name="pw" type="password" required minlength="6" autocomplete="current-password" placeholder="Nhập mật khẩu"></div>
-          <button class="btn login-submit">${first?'Tạo quản trị viên':'Đăng nhập'} <span>→</span></button>
+          <button class="btn login-submit">${PUB.first?'Tạo quản trị viên':'Đăng nhập'} <span>→</span></button>
         </form>
-        ${first?'':'<p class="login-security">🔒 Hệ thống bảo vệ phiên đăng nhập và lưu tiến độ làm bài của bạn.</p>'}
+        ${PUB.first?'':'<p class="login-security">🔒 Hệ thống bảo vệ phiên đăng nhập và lưu tiến độ làm bài của bạn.</p>'}
       </section>
     </div>
-    <div id="sc" class="public-courses"></div>
+    <div id="sc" class="public-courses"></div>`;
+    if(!PUB.first)showCase();
+  }else if(t==='courses'){
+    m.innerHTML='<div class="public-courses" style="margin:30px auto 40px"><h2 style="font-size:24px;margin:0 0 6px">Bài ôn luyện</h2><p class="mu" style="margin:0 0 16px">Xem trước nội dung từng bài ôn. Đăng nhập để học và làm bài.</p><div id="pc" class="cg"></div></div>';
+    await loadLN();const cs=await DB.list('courses'),box=$('#pc');if(!box)return;
+    box.innerHTML=cs.length?cs.map(c=>courseCard(c,'guest')).join(''):'<p class="mu">Chưa có bài ôn nào được mở.</p>';
+  }else if(t==='plans'){
+    m.innerHTML='<div style="max-width:1200px;margin:26px auto 40px" id="pp-pub"><p class="mu">Đang tải...</p></div>';
+    const L=await landing();S.L=L;const box=$('#pp-pub');if(box&&PUB.tab==='plans')box.innerHTML=LH(L);
+  }else if(t==='docs'){
+    m.innerHTML=pubLock('Thư viện tài liệu','Tài liệu học tập chỉ dành cho người đã đăng nhập.');
+  }else{
+    m.innerHTML=pubLock('Bảng xếp hạng','Hãy đăng nhập để xem bảng xếp hạng và so sánh kết quả với các bạn cùng học.');
+  }
+}
+async function pubGo(t){PUB.tab=t;if(t!=='home')PUB.msg='';try{history.replaceState(null,'','#'+t)}catch(e){}await pubRender();window.scrollTo(0,0)}
+ACT.pubtab=d=>pubGo(d.t);
+const needLogin=m=>{pubGo('home').then(()=>{toast(m||'Hãy đăng nhập để tiếp tục');ACT.gologin()})};
+ACT.pubclose=()=>{const m=document.getElementById('pubm');if(m)m.remove()};
+ACT.pubcourse=async d=>{
+  const c=(await DB.list('courses')).find(x=>x.id===d.c);if(!c)return;
+  let ls=[];try{ls=(await DB.list('lessons')).filter(l=>l.courseId===c.id).sort((a,b)=>(a.order||0)-(b.order||0))}catch(e){}
+  ACT.pubclose();const m=document.createElement('div');m.className='ppx';m.id='pubm';
+  m.innerHTML=`<div class="card" style="width:min(640px,100%)"><div class="cc" style="box-shadow:none;border:0;margin:0"><div class="im">${cover(c)}</div></div><h3 style="margin:12px 0 4px">${esc(c.name)}</h3><p class="mu">${esc(c.desc)}</p><h4 style="margin:14px 0 6px">Nội dung bài ôn${ls.length?' ('+ls.length+' bài học)':''}</h4>${ls.length?`<ol style="margin:0;padding-left:22px;line-height:1.9">${ls.map(l=>`<li>${esc(l.title)}${l.desc?`<div class="mu sm">${esc(l.desc)}</div>`:''}</li>`).join('')}</ol>`:'<p class="mu sm">Bài ôn tập theo đề tổng hợp.</p>'}<div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" data-act="pubgo">Đăng nhập để học</button><button class="btn o" data-act="pubclose">Đóng</button></div></div>`;
+  m.addEventListener('click',e=>{if(e.target===m)ACT.pubclose()});document.body.append(m);
+};
+ACT.pubgo=()=>{ACT.pubclose();ACT.gologin()};
+async function loginView(msg,tab){
+  document.body.classList.remove('nocopy');
+  PUB.first=!(await DB.list('users')).length;PUB.msg=msg||'';
+  const h=(location.hash||'').slice(1);
+  PUB.tab=msg?'home':(tab||(PUBT.some(x=>x[0]===h)?h:'home'));
+  document.body.innerHTML=`<div class="login-page">
+    <header class="public-top">
+      <div class="brand">${brand()}${badge()}</div>
+      ${PUB.first?'':`<nav class="pub-nav" aria-label="Các mục của trang">${PUBT.map(x=>`<button type="button" class="pub-tab" data-act="pubtab" data-t="${x[0]}">${x[1]}${x[2]?' 🔒':''}</button>`).join('')}</nav>`}
+      <div class="public-actions">${PUB.first?'':'<button class="btn sm" data-act="gologin" type="button">Đăng nhập</button>'}<button id="themeToggle" class="theme-toggle" data-act="theme" type="button">🌙 <span>Tối</span></button></div>
+    </header>
+    <div id="pubmain"></div>
     <footer class="public-footer">Kinetix Edu · Học tốt hơn, tự tin hơn, bứt phá hơn.</footer>
-  </div>`;theme(document.documentElement.dataset.t||'light');if(!first)showCase();
+  </div>`;theme(document.documentElement.dataset.t||'light');await pubRender();
 }
 async function getIP(){if(S.ip)return S.ip;try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const r=await fetch('https://api.ipify.org?format=json',{signal:c.signal});S.ip=(await r.json()).ip||'không xác định'}catch(e){S.ip='không xác định'}return S.ip}
 async function logLogin(u,kick){try{await DB.put('logins',uid(),{user:u.id,name:u.name,ip:await getIP(),ua:navigator.userAgent.slice(0,160),at:Date.now(),kick:!!kick})}catch(e){}}
 async function enter(u){
-  S.user=u;sessionStorage.setItem('edp_sess',u.id);
+  S.user=u;sessionStorage.setItem('edp_sess',u.id);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   if(!isStaff(u)){S.sid=uid();sessionStorage.setItem('edp_sid',S.sid);let kick=false;
     try{const prev=await DB.get('sessions',u.id),ip=await getIP();kick=!!(prev&&prev.ip!==ip&&Date.now()-prev.at<72e5);
       await DB.put('sessions',u.id,{user:u.id,sid:S.sid,ip,ua:navigator.userAgent.slice(0,160),at:Date.now()})}
@@ -680,7 +724,7 @@ async function enter(u){
 function guard(){if(isStaff(S.user))return;S.gOff&&S.gOff();try{S.gOff=DB.watchOne('sessions',S.user.id,d=>{if(d&&S.sid&&d.sid!==S.sid)ACT.out('Tài khoản này vừa được đăng nhập ở thiết bị khác, nên phiên này đã bị đăng xuất. Bài làm dở (nếu có) vẫn được lưu để làm tiếp.')})}catch(e){}}
 FORM.setup=async(f,d)=>{const id=d.user.trim().toLowerCase();const u={id,name:d.name.trim(),role:'admin',hash:await sha(id+':'+d.pw)};await DB.put('users',id,u);enter(u)};
 FORM.login=async(f,d)=>{const id=d.user.trim().toLowerCase(),u=(await DB.list('users')).find(x=>x.id===id);if(!u||u.hash!==await sha(id+':'+d.pw))return toast('Sai tên đăng nhập hoặc mật khẩu');enter(u)};
-ACT.out=m=>{AU.pause();const _f=document.getElementById('fab');if(_f)_f.remove();X&&X.stop&&X.stop();X=null;PR=null;S.off&&S.off();S.gOff&&S.gOff();S.gOff=null;S.nOff&&S.nOff();S.nOff=null;S.enr=null;sessionStorage.removeItem('edp_sess');sessionStorage.removeItem('edp_sid');S.user=null;loginView(typeof m==='string'?m:'')};
+ACT.out=m=>{AU.pause();const _f=document.getElementById('fab');if(_f)_f.remove();X&&X.stop&&X.stop();X=null;PR=null;S.off&&S.off();S.gOff&&S.gOff();S.gOff=null;S.nOff&&S.nOff();S.nOff=null;S.enr=null;sessionStorage.removeItem('edp_sess');sessionStorage.removeItem('edp_sid');S.user=null;loginView(typeof m==='string'?m:'','home')};
 
 function shell(){
   const adm=S.user.role==='admin',sub=S.user.role==='sub';document.body.classList.toggle('nocopy',!isStaff(S.user));
@@ -772,9 +816,9 @@ return`<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidd
 const courseCard=(c,mode)=>`<div class="cc"><div class="im">${cover(c)}</div><div class="bd"><h3>${esc(c.name)}</h3><div class="mu sm">${esc(c.desc)}</div>${mode==='adm'?`<div class="mono mu sm">${LN[c.id]?LN[c.id]+' bài học':'Đề '+(c.n1+c.n2+c.n3)+' câu, '+c.mins+' phút'}</div>`:''}${
   mode==='join'?`<form class="jf" data-f="catjoin" data-c="${c.id}"><input name="code" required placeholder="Nhập mã kích hoạt" class="mono" aria-label="Mã kích hoạt"><button class="btn">Tham gia</button></form>`
   :mode==='in'?`<div><span class="tag g">Đã tham gia</span> <button class="btn b sm" data-act="enter" data-c="${c.id}">Vào học</button></div>`
-  :mode==='guest'?`<button class="btn" data-act="gologin" style="margin-top:auto">Đăng nhập để tham gia</button>`
+  :mode==='guest'?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn o" data-act="pubcourse" data-c="${c.id}">Xem chi tiết</button><button class="btn" data-act="gologin">Đăng nhập để học</button></div>`
   :`<span class="mu sm">Xem trước giao diện học viên</span>`}</div></div>`;
-ACT.gologin=()=>{const i=document.querySelector('input[name=user]');if(i){i.scrollIntoView({block:'center'});i.focus()}};
+ACT.gologin=async()=>{if(PUB.tab!=='home'||!document.querySelector('input[name=user]'))await pubGo('home');const i=document.querySelector('input[name=user]');if(i){i.scrollIntoView({block:'center'});i.focus()}};
 async function loadLN(){LN={};try{(await DB.list('lessons')).forEach(l=>LN[l.courseId]=(LN[l.courseId]||0)+1)}catch(e){}}
 VIEWS.cat=async()=>{
   await loadLN();
@@ -1896,7 +1940,7 @@ ACT.lpsave=async()=>{
   try{const o={...D};delete o.id;await DB.put('settings','landing',o);toast('Đã lưu. Học viên sẽ thấy thay đổi ngay.')}catch(e){toast('Không lưu được: '+(e.code||e.message))}
 };
 ACT.lprst=async()=>{if(!confirm('Khôi phục toàn bộ về nội dung mặc định? Các gói bạn đã sửa hoặc thêm sẽ mất.'))return;try{await DB.del('settings','landing')}catch(e){}S.LD=await landing();lpDraw();toast('Đã khôi phục mặc định')};
-ACT.plreg=async d=>{const L=S.L,p=L.plans[+d.i];if(!p)return;if(!p.pick)return isStaff(S.user)?toast('Bản xem trước: học viên bấm nút này sẽ vào Kho môn học'):go('kho');const cs=await DB.list('courses');ACT.dclose();const m=document.createElement('div');m.id='dv';m.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
+ACT.plreg=async d=>{if(!S.user)return needLogin('Đăng nhập để đăng ký gói học');const L=S.L,p=L.plans[+d.i];if(!p)return;if(!p.pick)return isStaff(S.user)?toast('Bản xem trước: học viên bấm nút này sẽ vào Kho môn học'):go('kho');const cs=await DB.list('courses');ACT.dclose();const m=document.createElement('div');m.id='dv';m.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
   m.innerHTML=`<form class="card" data-f="orderf" style="width:min(560px,100%);max-height:92vh;overflow:auto"><input type="hidden" name="pi" value="${d.i}"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Đăng ký: ${esc(p.name)} · ${esc(p.price)}</h3><button type="button" class="btn sm" data-act="dclose">Đóng</button></div><div class="fg"><div><label>Họ và tên</label><input name="name" required value="${esc(S.user.name||'')}"></div><div><label>Số điện thoại / Zalo</label><input name="phone" required placeholder="09xxxxxxxx"></div></div>${p.pick?`<label>Chọn tối đa ${p.pick} môn</label><div style="max-height:170px;overflow:auto;border:1px solid var(--ln);border-radius:12px;padding:8px">${cs.map(c=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" name="cs" value="${c.id}" style="width:auto"> ${esc(c.name)}</label>`).join('')||'<span class="mu sm">Chưa có môn nào</span>'}</div>`:''}<label style="margin-top:10px">Ghi chú</label><textarea name="note" rows="2"></textarea><button class="btn" style="width:100%;margin-top:12px">Gửi đăng ký</button></form>`;document.body.append(m)};
 FORM.orderf=async(f,d)=>{const L=S.L,p=L.plans[+d.pi],ch=[...f.querySelectorAll('input[name=cs]:checked')].map(x=>x.value);if(p.pick&&!ch.length)return toast('Hãy chọn ít nhất một môn');if(p.pick&&ch.length>p.pick)return toast('Gói này chỉ được chọn tối đa '+p.pick+' môn');await DB.put('orders',uid(),{user:S.user.id,name:d.name.trim(),phone:d.phone.trim(),plan:p.name,price:p.price,courses:ch,note:(d.note||'').trim(),status:'new',at:Date.now()});f.innerHTML=`<h3>✅ Đã gửi đăng ký</h3><p>${esc(L.pay)}</p>${SITE.zalo?`<p><a class="btn o" href="https://zalo.me/${encodeURIComponent(SITE.zalo)}" target="_blank" rel="noopener">Nhắn Zalo cho quản trị viên</a></p>`:''}<button type="button" class="btn" data-act="dclose">Đóng</button>`};
 VIEWS.orders=async()=>{const[os,cs]=await Promise.all([DB.list('orders'),DB.list('courses')]),nm=id=>esc((cs.find(c=>c.id===id)||{}).name||'(đã xóa)'),ST={new:'Mới',contact:'Đã liên hệ',done:'Đã kích hoạt',cancel:'Hủy'};
