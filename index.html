@@ -509,17 +509,6 @@ tr.rv-row.s-bad td{background:rgba(239,68,68,.14);font-weight:700}
 .pp .hl .ct .bg{border:1px solid #7a6bb8;background:#2a2551;color:#f3d98f;border-radius:99px;padding:5px 12px}
 .pp .zl:hover{color:var(--pt)}
 
-.cz .qt{line-height:2.7}
-.cz-s{display:inline-block;min-width:96px;min-height:34px;padding:2px 12px;margin:0 4px;border:2px dashed var(--ln);border-radius:10px;text-align:center;vertical-align:middle;line-height:1.7;background:color-mix(in srgb,var(--g) 5%,transparent);transition:transform .15s,border-color .15s}
-.cz-s.f{border-style:solid;border-color:var(--g);background:color-mix(in srgb,var(--g) 14%,transparent);cursor:pointer;font-weight:650}
-.cz-s.over{border-color:var(--g);transform:scale(1.05)}
-.cz-s.ok2{border-style:solid;border-color:#16a34a;background:color-mix(in srgb,#16a34a 16%,transparent)}
-.cz-s.bad2{border-style:solid;border-color:#e11d48;background:color-mix(in srgb,#e11d48 14%,transparent)}
-.cz-s small{display:block;font-size:12px;color:#16a34a;line-height:1.2;font-weight:700}
-.cz-bank{display:flex;flex-wrap:wrap;gap:10px;padding:14px;margin-top:8px;border:1px solid var(--ln);border-radius:14px;background:rgba(120,130,170,.08);min-height:58px;align-items:center}
-.cz-bank.over{border-color:var(--g)}
-.cz-w{padding:8px 16px;border-radius:99px;border:1px solid var(--ln);background:var(--sf);color:var(--tx);font:inherit;font-weight:650;cursor:grab;transition:transform .15s,border-color .15s}
-.cz-w:hover{border-color:var(--g);transform:translateY(-1px)}
 </style>
 </head>
 <body>
@@ -533,29 +522,7 @@ const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1])
 const NOSH=/(tất cả|cả\s+[a-d]\b|đáp án\s+[a-d]\b|phương án\s+[a-d]\b|không có đáp án|không đáp án nào|all of the above|none of the above)/i;
 const shO=q=>{if(q.part!==1||!q.opts||q.opts.length<2||q.opts.some(o=>NOSH.test(o)))return q;const ix=shuffle(q.opts.map((_,i)=>i));return{...q,opts:ix.map(i=>q.opts[i]),ans:ix.indexOf(q.ans)}};
 const hasBlank=t=>/_{2,}|\.{4,}|…/.test(String(t||''));
-const PNq=q=>q.cloze?'Phần III, điền từ kéo thả':q.fill&&q.part==1?'Phần I, điền từ':PN[q.part];
-/* ===== Câu điền từ kéo thả: nhiều chỗ trống ____, khung từ không giới hạn; bấm hoặc kéo từ vào ô trống ===== */
-const wl=v=>(Array.isArray(v)?v:String(v||'').split(/[;|]/)).map(x=>String(x).trim()).filter(Boolean);
-const mkC=(c,l,o)=>{const aw=wl(o.ans),dw=wl(o.dis),t=String(o.text||'').trim();if(!t||!aw.length||(t.match(/_{2,}/g)||[]).length!==aw.length)return null;return{courseId:c,lessonId:l||'',part:3,cloze:true,text:t,opts:[],ans:aw,bank:shuffle([...aw,...dw]),exp:o.exp||'',at:Date.now(),...(typeof o.img==='string'&&/^(https?:|data:image)/.test(o.img)?{img:o.img}:{})}};
-const disOf=q=>{const bag=(q.ans||[]).slice();return(q.bank||[]).filter(w=>{const i=bag.indexOf(w);if(i>=0){bag.splice(i,1);return false}return true})};
-const czSh=q=>q.cloze?{...q,bank:shuffle(q.bank)}:q;
-const czGrade=(q,a)=>{if(!a)return 0;let c=0;q.ans.forEach((w,i)=>{if(a[i]!=null&&q.bank[a[i]]!=null&&String(q.bank[a[i]]).trim().toLowerCase()===String(w).trim().toLowerCase())c++});return c/q.ans.length};
-function czBox(q,a,ctx,ck){
-  const n=q.ans.length;a=a||[];const used=new Set(a.filter(v=>v!=null)),parts=String(q.text).split(/_{2,}/);let h='';
-  parts.forEach((t,i)=>{h+=esc(t);if(i<parts.length-1){if(i>=n){h+='____';return}const ix=a[i],w=ix!=null?q.bank[ix]:'';let cls='cz-s',x='',at='';
-    if(ck){const ok=ix!=null&&String(w).trim().toLowerCase()===String(q.ans[i]).trim().toLowerCase();cls+=ok?' ok2':' bad2';if(!ok)x='<small>'+esc(q.ans[i])+'</small>'}
-    else if(ix!=null){cls+=' f';at=` draggable="true" data-cw="${ix}" data-act="czrm" data-s="${i}" title="Bấm để gỡ từ này"`}
-    h+=`<span class="${cls}" data-slot="${i}"${at}>${w?esc(w):'&nbsp;'}${x}</span>`}});
-  if(ck)return`<div class="cz" data-cz="${ctx}"><div class="qt">${h}</div></div>`;
-  const bank=q.bank.map((w,i)=>used.has(i)?'':`<button type="button" class="cz-w" draggable="true" data-act="czpick" data-w="${i}">${esc(w)}</button>`).join('');
-  return`<div class="cz" data-cz="${ctx}"><div class="qt">${h}</div><div class="mu sm" style="margin-top:10px">Bấm vào từ (hoặc kéo thả) để điền lần lượt vào các chỗ trống. Bấm vào từ đã điền để gỡ ra.</div><div class="cz-bank">${bank||'<span class="mu sm">Đã dùng hết các từ</span>'}</div><button type="button" class="btn o sm" data-act="czclr" style="margin-top:8px">Xóa hết</button></div>`;
-}
-const czCtx=el=>{const c=el.closest&&el.closest('.cz');if(!c)return null;
-  if(c.dataset.cz==='x')return X&&X.q?{q:X.q(),a:X.a(),set:v=>X.set(v)}:null;
-  if(c.dataset.cz==='p'&&PR&&PR.qs[PR.i]){const q=PR.qs[PR.i];return{q,a:PR.ans[q.id],lock:!!PR.done[q.id],set:v=>{PR.ans[q.id]=v;practice()}}}
-  return null};
-const czMove=(q,a,w,s)=>{a=q.ans.map((_,i)=>(a&&a[i]!=null?a[i]:null));const o=a.indexOf(w),prev=s!=null?a[s]:null;if(o>=0)a[o]=null;if(s==null){s=a.indexOf(null);if(s<0)return null}a[s]=w;if(o>=0&&o!==s&&prev!=null)a[o]=prev;return a};
-
+const PNq=q=>q.fill&&q.part==1?'Phần I, điền từ':PN[q.part];
 const sha=async s=>{if(crypto.subtle)return[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return'x'+h};
 const mmss=ms=>{ms=Math.max(0,ms/1000|0);return String(ms/60|0).padStart(2,'0')+':'+String(ms%60).padStart(2,'0')};
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2800)}
@@ -567,12 +534,15 @@ const LS={
   watchOne(c,id,cb){const f=()=>LS.get(c,id).then(cb);f();const t=setInterval(f,2000);return()=>clearInterval(t)},
   async put(c,id,o){const m=JSON.parse(localStorage.getItem('edp_'+c)||'{}');m[id]={...o,id};localStorage.setItem('edp_'+c,JSON.stringify(m))},
   async del(c,id){const m=JSON.parse(localStorage.getItem('edp_'+c)||'{}');delete m[id];localStorage.setItem('edp_'+c,JSON.stringify(m))},
+  async listWhere(c,k,v){return(await LS.list(c)).filter(x=>x[k]===v)},
+  async batch(ops){for(const p of ops){if(p.t==='del')await LS.del(p.c,p.id);else await LS.put(p.c,p.id,p.o)}},
+  watchWhere(c,k,v,cb){return LS.watch(c,l=>cb(l.filter(x=>x[k]===v)))},
   watch(c,cb){const f=()=>LS.list(c).then(cb);f();const t=setInterval(f,2000);return()=>clearInterval(t)}
 };
 async function fsInit(cfg){
   const V='10.12.2',a=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),f=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-  const db=f.getFirestore(a.initializeApp(cfg)),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
-  return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>L(await f.getDocs(f.collection(db,c))),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
+  const app=a.initializeApp(cfg),au=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`).catch(()=>null),_a0=au&&au.getAuth(app),db=f.getFirestore(app),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  return{app,get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>L(await f.getDocs(f.collection(db,c))),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),listWhere:async(c,k,v)=>L(await f.getDocs(f.query(f.collection(db,c),f.where(k,'==',v)))),batch:async ops=>{const b=f.writeBatch(db);ops.forEach(p=>p.t==='del'?b.delete(f.doc(db,p.c,p.id)):b.set(f.doc(db,p.c,p.id),{...p.o,id:p.id}));await b.commit()},watchWhere:(c,k,v,cb)=>f.onSnapshot(f.query(f.collection(db,c),f.where(k,'==',v)),s=>cb(L(s))),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
 }
 let DB=LS,MODE='Lưu cục bộ trong trình duyệt',PID='';
 /* Dán cấu hình Firebase (dạng JSON) thay cho null để MỌI người mở web đều tự liên kết cloud. Lấy sẵn dòng này trong Cài đặt. */
@@ -601,10 +571,10 @@ async function boot(){
   theme(localStorage.getItem('edp_theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
   {const q=new URLSearchParams(location.search).get('code');if(q){sessionStorage.setItem('edp_pcode',q.trim().toUpperCase());try{history.replaceState(null,'',location.pathname)}catch(e){}}}
   const cfg=localStorage.getItem('edp_fbcfg')||(EMBEDDED_CFG&&JSON.stringify(EMBEDDED_CFG));
-  if(cfg){try{const c=JSON.parse(cfg),d=await fsInit(c);await Promise.race([d.list('users'),new Promise((_,r)=>setTimeout(()=>r(new Error('quá thời gian chờ')),8000))]);DB=d;PID=c.projectId;MODE='Firebase Cloud Firestore'}catch(e){toast('Không liên kết được cloud ('+(e.code||e.message)+'), đang dùng chế độ cục bộ')}}
+  if(cfg){try{const c=JSON.parse(cfg),d=await fsInit(c);await Promise.race([d.get('settings','site'),new Promise((_,r)=>setTimeout(()=>r(new Error('quá thời gian chờ')),8000))]);DB=wrapDB(d);PID=c.projectId;MODE='Firebase Cloud Firestore'}catch(e){toast('Không liên kết được cloud ('+(e.code||e.message)+'), đang dùng chế độ cục bộ')}}
   try{SITE=(await DB.get('settings','site'))||{}}catch(e){}applySite();try{AICFG=(await DB.get('settings','ai'))||{}}catch(e){}
   const me=sessionStorage.getItem('edp_sess');
-  if(me){const u=(await DB.list('users')).find(x=>x.id===me);if(u){S.user=u;
+  if(me){const u=await restoreUser(me);if(u){S.user=u;
     if(!isStaff(u)){S.sid=sessionStorage.getItem('edp_sid');let bad=!S.sid;try{const rr=await kxDevEnsure(u);if(!rr.ok)bad=true;else{const sk=u.id+'_'+(rr.type||kxDevType()),d=await DB.get('sessions',sk);if(d&&d.sid!==S.sid)bad=true;else if(!d&&!rr.err)await DB.put('sessions',sk,{user:u.id,sid:S.sid,type:rr.type,ip:await getIP(),ua:navigator.userAgent.slice(0,160),at:Date.now()})}}catch(e){}
       if(bad){S.user=null;sessionStorage.removeItem('edp_sess');return loginView('Tài khoản này đang được dùng ở thiết bị khác hoặc phiên đã hết hạn. Hãy đăng nhập lại.')}}
     shell();guard();return}}
@@ -612,7 +582,7 @@ async function boot(){
 }
 async function showCase(){await loadLN();const cs=await DB.list('courses');if(!cs.length||!$('#sc'))return;$('#sc').innerHTML=`<div style="max-width:1100px;margin:30px auto 0;padding:0 16px 40px"><h2 style="margin:0 0 14px">Danh sách bài ôn đang mở</h2><div class="cg">${cs.map(c=>courseCard(c,'guest')).join('')}</div></div>`}
 async function loginView(msg){document.body.classList.remove('nocopy');
-  const first=!(await DB.list('users')).length;
+  let first=false;try{first=!(await DB.list('users')).length}catch(e){}
   document.body.innerHTML=`<div class="login-page">
     <header class="public-top">
       <div class="brand">${brand()}${badge()}</div>
@@ -634,11 +604,12 @@ async function loginView(msg){document.body.classList.remove('nocopy');
         <div class="login-panel-head"><span class="eyebrow">CHÀO MỪNG BẠN</span><h2>${first?'Khởi tạo không gian':'Đăng nhập'}</h2><p>${first?'Tạo tài khoản quản trị đầu tiên để bắt đầu.':'Đăng nhập để tiếp tục hành trình học tập của bạn.'}</p></div>
         ${msg?`<div class="card bad" style="padding:12px">${esc(msg)}</div>`:''}
         <form class="card login-form" data-f="${first?'setup':'login'}">${first?'<div class="field"><label>Họ tên</label><input name="name" required placeholder="Nhập họ tên"></div>':''}
-          <div class="field"><label>Tên đăng nhập</label><input name="user" required pattern="[A-Za-z0-9._\\-]+" autocomplete="username" placeholder="Tên đăng nhập"></div>
+          <div class="field"><label>${first?'Tên đăng nhập':'Tên đăng nhập hoặc Gmail'}</label><input name="user" required ${first?'pattern="[A-Za-z0-9._\\-]+"':''} autocomplete="username" placeholder="Tên đăng nhập"></div>
           <div class="field"><label>Mật khẩu</label><input name="pw" type="password" required minlength="6" autocomplete="current-password" placeholder="Nhập mật khẩu"></div>
           <button class="btn login-submit">${first?'Tạo quản trị viên':'Đăng nhập'} <span>→</span></button>
         </form>
         ${first?'':'<p class="login-security">🔒 Hệ thống bảo vệ phiên đăng nhập và lưu tiến độ làm bài của bạn.</p>'}
+        ${first||!DB.app?'':'<p class="login-security"><button type="button" class="btn o sm" data-act="forgot">Quên mật khẩu?</button></p>'}
       </section>
     </div>
     <div id="sc" class="public-courses"></div>
@@ -657,9 +628,182 @@ async function enter(u){
   shell();guard();
 }
 function guard(){if(isStaff(S.user))return;S.gOff&&S.gOff();try{S.gOff=DB.watchOne('sessions',S.user.id,d=>{if(d&&S.sid&&d.sid!==S.sid)ACT.out('Tài khoản này vừa được đăng nhập ở thiết bị khác, nên phiên này đã bị đăng xuất. Bài làm dở (nếu có) vẫn được lưu để làm tiếp.')})}catch(e){}}
-FORM.setup=async(f,d)=>{const id=d.user.trim().toLowerCase();const u={id,name:d.name.trim(),role:'admin',hash:await sha(id+':'+d.pw)};await DB.put('users',id,u);enter(u)};
-FORM.login=async(f,d)=>{const id=d.user.trim().toLowerCase(),u=(await DB.list('users')).find(x=>x.id===id);if(!u||u.hash!==await sha(id+':'+d.pw))return toast('Sai tên đăng nhập hoặc mật khẩu');enter(u)};
+FORM.setup=async(f,d)=>{const id=d.user.trim().toLowerCase();const _h=await setSecret(id,d.pw);const u={id,name:d.name.trim(),role:'admin',...(_h?{hash:_h}:{})};await DB.put('users',id,u);enter(u)};
+FORM.login=async(f,d)=>{
+  if(d.user.includes('@'))return gmailLogin(d.user.trim().toLowerCase(),d.pw);
+  const id=d.user.trim().toLowerCase();
+  if(!DB.app){const u=(await DB.list('users')).find(x=>x.id===id);if(!u||u.hash!==await sha(id+':'+d.pw))return toast('Sai tên đăng nhập hoặc mật khẩu');return enter(u)}
+  const ok=await legacyCheck(id,d.pw);if(ok===false)return toast('Sai tên đăng nhập hoặc mật khẩu');
+  G={id,pw:d.pw,pre:ok===true};gateView();
+};
+/* ===== Bắt buộc liên kết & xác minh Gmail (Firebase Authentication) ===== */
+let G=null,_fa=null;
+const fbAuth=async()=>{if(_fa)return _fa;if(!DB.app)throw{code:'kx/nocloud'};const m=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');return _fa={m,auth:m.getAuth(DB.app)}};
+const gmNorm=e=>{const m=String(e||'').trim().toLowerCase().match(/^([a-z0-9._+\-]+)@(gmail\.com|googlemail\.com)$/);if(!m)return'';const l=m[1].split('+')[0].replace(/\./g,'');return l.length>=6?l+'@gmail.com':''};
+const gErr=e=>{const c=e&&e.code||'';return({'kx/used':'Gmail này đã được dùng cho tài khoản khác hoặc mật khẩu không khớp với Gmail đã đăng ký trước đó.','auth/too-many-requests':'Thao tác quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.','auth/network-request-failed':'Mất kết nối mạng. Vui lòng thử lại.','auth/operation-not-allowed':'Quản trị viên chưa bật đăng nhập Email/Mật khẩu trong Firebase Authentication.','auth/unauthorized-domain':'Tên miền web chưa được thêm vào Authorized domains của Firebase Authentication.','auth/weak-password':'Mật khẩu cần tối thiểu 6 ký tự để dùng với Gmail.','auth/requires-recent-login':'Vì lý do bảo mật, hãy đăng xuất, đăng nhập lại rồi thử lại.'})[c]||('Không thực hiện được ('+(c||e&&e.message||'lỗi không rõ')+').')};
+/* true: đúng mật khẩu; false: chắc chắn sai; null: không đọc được (Rules đã khóa) nên để Rules kiểm tra */
+async function putClaim(us,em){
+  const doc={legacyId:G.id,proof:await sha(G.id+':'+G.pw),email:em,at:Date.now()};let last;
+  for(let i=0;i<4;i++){try{await DB.put('claims',us.uid,doc);return true}catch(e){last=e;await new Promise(r=>setTimeout(r,500*(i+1)))}}
+  throw{code:G.pre?'kx/rules':'kx/badpw',cause:last};
+}
+ACT.ggoogle=async()=>{
+  if(!G)return gateView();
+  let m,auth,cred=null,isNew=false;
+  try{
+    ({m,auth}=await fbAuth());
+    const prov=new m.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
+    cred=await m.signInWithPopup(auth,prov);isNew=!!(m.getAdditionalUserInfo(cred)||{}).isNewUser;
+    const us=cred.user,em=(us.email||'').toLowerCase(),nm=gmNorm(em);
+    const undo=async()=>{try{if(isNew)await us.delete();else await m.signOut(auth)}catch(_){try{await m.signOut(auth)}catch(__){}}};
+    if(!nm){await undo();return gateView('Chỉ chấp nhận tài khoản Gmail (@gmail.com). Hãy chọn đúng Gmail của bạn.')}
+    try{await m.linkWithCredential(us,m.EmailAuthProvider.credential(em,G.pw))}
+    catch(e){if(['auth/provider-already-linked','auth/credential-already-in-use','auth/email-already-in-use'].includes(e.code)){try{await m.updatePassword(us,G.pw)}catch(_){}}else{await undo();throw e}}
+    let gi=null;try{gi=await DB.get('gmailIndex',nm)}catch(e){}
+    if(gi&&gi.legacyId!==G.id){await undo();return gateView('Gmail này đã liên kết với một tài khoản khác. Hãy dùng Gmail của chính bạn.')}
+    try{await putClaim(us,em)}catch(e){await undo();
+      if(e.code==='kx/badpw'){G=null;const cc=e.cause&&e.cause.code?' ['+e.cause.code+']':'';loginView('Không xác nhận được tên đăng nhập và mật khẩu cũ.'+cc);return toast('Không xác nhận được tên đăng nhập và mật khẩu cũ. Hãy kiểm tra lại, hoặc báo quản trị viên nếu bạn chắc chắn nhập đúng.'+cc)}
+      return toast('Hệ thống chưa sẵn sàng cho bước này (Rules). Vui lòng báo quản trị viên.')}
+    G.cred=cred;G.em=em;G.nm=nm;
+    return ACT.gchk();
+  }catch(e){
+    const c=e&&e.code||'';
+    toast(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'Bạn đã đóng cửa sổ Google. Hãy bấm lại để tiếp tục.':c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'?'Trình duyệt đang chặn cửa sổ Google. Hãy mở web bằng Chrome hoặc Safari (không dùng trình duyệt trong Zalo/Facebook) rồi thử lại.':c==='auth/account-exists-with-different-credential'?'Gmail này đã liên kết bằng mật khẩu. Hãy đăng nhập bằng Gmail và mật khẩu.':c==='auth/operation-not-allowed'?'Quản trị viên chưa bật đăng nhập Google trong Firebase Authentication.':gErr(e));
+  }
+};
+async function legacyCheck(id,pw){
+  const h=await sha(id+':'+pw);let u,s;
+  try{u=await DB.get('users',id)}catch(e){u=undefined}
+  try{s=await DB.get('userSecrets',id)}catch(e){s=undefined}
+  if(u===null)return false;
+  const hs=(s&&s.hash)||(u&&u.hash);
+  if(hs)return hs===h;
+  return null;
+}
+/* ===== Bước 3: học viên chỉ tải nội dung của khóa đã tham gia ===== */
+function wrapDB(d){
+  if(!d||d.__w)return d;d.__w=1;const raw=d.list.bind(d);d.rawList=raw;
+  const GATED=['lessons','questions','sheets'];let ts=0,cache=[];
+  const enr=async()=>{if(Date.now()-ts<4000)return cache;const l=await d.listWhere('enroll','user',S.user.id);cache=[...new Set(l.map(e=>e.courseId).filter(Boolean))];ts=Date.now();return cache};
+  d.invEnr=()=>{ts=0};
+  d.list=async c=>{
+    const stu=typeof S!=='undefined'&&S&&S.user&&!isStaff(S.user);
+    if(!stu)return raw(c);
+    if(c==='enroll')return d.listWhere('enroll','user',S.user.id);
+    if(GATED.includes(c)){const ids=await enr();return(await Promise.all(ids.map(i=>d.listWhere(c,'courseId',i)))).flat()}
+    if(c==='docs'){const ids=await enr();return(await Promise.all(['',...ids].map(i=>d.listWhere('docs','courseId',i)))).flat()}
+    return raw(c)};
+  return d;
+}
+async function selfTests(){
+  const me=S.user.id,stf=isStaff(S.user),adm=S.user.role==='admin',d=DB,raw=d.rawList||d.list.bind(d),R=[];let bad=0;
+  const t=async(n,f,exp)=>{let ok;try{await f();ok=true}catch(e){ok=false}if(ok!==exp)bad++;R.push((ok===exp?'ĐẠT ':'LỖI ')+n+': '+(ok?'được phép':'bị chặn')+' (cần: '+(exp?'được phép':'bị chặn')+')')};
+  const[us,cs,en]=await Promise.all([d.list('users'),d.list('courses'),d.list('enroll')]);
+  const mine=new Set(en.filter(e=>e.user===me).map(e=>e.courseId)),inC=[...mine][0],outC=(cs.find(c=>!mine.has(c.id))||{}).id,oth=(us.find(u=>u.id!==me&&!isStaff(u))||{}).id;
+  for(const c of ['users','courses','notices','medals','attempts'])await t('Đọc '+c,()=>d.list(c),true);
+  await t('Đọc settings/site',()=>d.get('settings','site'),true);
+  await t('Đọc userSecrets',()=>d.get('userSecrets',me),false);
+  if(inC)for(const c of ['lessons','questions','sheets'])await t('Đọc '+c+' của khóa ĐÃ tham gia',()=>d.listWhere(c,'courseId',inC),true);else R.push('— Tài khoản này chưa tham gia khóa nào: bỏ qua các mục khóa đã tham gia');
+  if(outC)for(const c of ['lessons','questions','sheets'])await t('Đọc '+c+' của khóa CHƯA tham gia',()=>d.listWhere(c,'courseId',outC),stf);else R.push('— Không có khóa nào chưa tham gia: bỏ qua các mục khóa chưa tham gia');
+  if(oth)await t('Đọc ghi danh của học viên khác',()=>d.listWhere('enroll','user',oth),stf);
+  for(const c of ['lessons','questions','sheets','docs','enroll'])await t('Tải toàn bộ '+c+' (không lọc)',()=>raw(c),stf);
+  for(const c of ['pdfs','docfiles','settings','codes','logins','devices','authMap','orders'])await t('Tải toàn bộ '+c,()=>raw(c),adm);
+  await t('Đọc 1 mảnh pdfs theo mã',()=>d.get('pdfs','khong_ton_tai'),true);
+  await t('Đọc 1 mảnh docfiles theo mã',()=>d.get('docfiles','khong_ton_tai'),true);
+  await t('Danh sách chats',()=>raw('chats'),stf);
+  await t('Ghi enroll không có mã',async()=>{await d.put('enroll','selftest_tmp',{user:me,courseId:'__x',at:0});try{await d.del('enroll','selftest_tmp')}catch(e){}},adm);
+  return{R,bad};
+}
+async function restoreUser(me){
+  if(!DB.app)return(await DB.list('users')).find(x=>x.id===me)||null;
+  try{const{m,auth}=await fbAuth();
+    const fu=await new Promise(r=>{const un=m.onAuthStateChanged(auth,x=>{un();r(x)})});
+    if(!fu||!fu.emailVerified)return null;
+    const mp=await DB.get('authMap',fu.uid);if(!mp||mp.legacyId!==me)return null;
+    return await DB.get('users',me);
+  }catch(e){return null}
+}
+function gateView(msg){
+  if(!G)return loginView();
+  fbAuth().catch(()=>{});
+  const st=G.cred?2:1;
+  document.body.classList.remove('nocopy');
+  document.body.innerHTML=`<div class="login-page"><header class="public-top"><div class="brand">${brand()}${badge()}</div></header>
+  <div class="login-layout" style="grid-template-columns:minmax(0,520px);justify-content:center"><section class="login-panel">
+    <div class="login-panel-head"><span class="eyebrow">NÂNG CẤP TÀI KHOẢN · BẮT BUỘC</span><h2>${st===1?'Liên kết Gmail của bạn':'Xác minh Gmail'}</h2>
+    <p>${st===1?`Xin chào <b>${esc(G.id)}</b>. Để tiếp tục, bạn cần liên kết một địa chỉ Gmail. Từ lần sau, bạn đăng nhập bằng Gmail và chính mật khẩu hiện tại.`:`Chúng tôi đã gửi email xác minh đến <b>${esc(G.em)}</b>. Hãy mở Gmail, bấm vào liên kết xác minh (kiểm tra cả thư rác), rồi quay lại đây.`}</p></div>
+    ${msg?`<div class="card bad" style="padding:12px">${esc(msg)}</div>`:''}
+    ${st===1?`<div class="card login-form"><button type="button" class="btn login-submit" data-act="ggoogle">Liên kết bằng Google (khuyên dùng) <span>→</span></button><p class="mu sm">Nhanh nhất, không cần chờ email. Nếu đang mở web trong Zalo hoặc Facebook, hãy mở bằng Chrome hoặc Safari.</p></div><form class="card login-form" data-f="gmail"><div class="field"><label>Gmail</label><input name="gmail" type="email" required autocomplete="email" placeholder="ten.ban@gmail.com"></div><button class="btn login-submit">Gửi email xác minh <span>→</span></button></form>`
+    :`<div class="card login-form"><button class="btn login-submit" data-act="gchk">Tôi đã xác minh <span>→</span></button><button class="btn o" data-act="gresend" type="button">Gửi lại email</button><button class="btn o" data-act="gback" type="button">Dùng Gmail khác</button></div>`}
+    <p class="login-security"><button type="button" class="btn o sm" data-act="gcancel">← Quay lại đăng nhập</button></p>
+  </section></div></div>`;
+}
+FORM.gmail=async(f,d)=>{
+  if(!G)return gateView();
+  const em=d.gmail.trim().toLowerCase(),nm=gmNorm(em);if(!nm)return toast('Vui lòng nhập đúng địa chỉ Gmail (đuôi @gmail.com, tối thiểu 6 ký tự trước @).');
+  const b=f.querySelector('button');b.disabled=true;let created=false,cred=null;
+  try{
+    const{m,auth}=await fbAuth();
+    try{cred=await m.createUserWithEmailAndPassword(auth,em,G.pw);created=true}
+    catch(e){if(e.code==='auth/email-already-in-use'){try{cred=await m.signInWithEmailAndPassword(auth,em,G.pw)}catch(_){throw{code:'kx/used'}}}else throw e}
+    const us=cred.user;
+    let gi=null;try{gi=await DB.get('gmailIndex',nm)}catch(e){}
+    if(gi&&gi.legacyId!==G.id)throw{code:'kx/used'};
+    await putClaim(us,em);
+    G.cred=cred;G.em=em;G.nm=nm;
+    if(us.emailVerified)return ACT.gchk();
+    await m.sendEmailVerification(us);gateView();
+  }catch(e){
+    b.disabled=false;
+    if(created&&cred&&e&&['kx/used','kx/badpw','kx/rules'].includes(e.code)){try{await cred.user.delete()}catch(_){}}
+    const cc=e&&e.cause&&e.cause.code?' ['+e.cause.code+']':'';
+    if(e.code==='kx/badpw'){G=null;loginView('Không xác nhận được tên đăng nhập và mật khẩu cũ.'+cc);return toast('Không xác nhận được tên đăng nhập và mật khẩu cũ. Hãy kiểm tra lại, hoặc báo quản trị viên nếu bạn chắc chắn nhập đúng.'+cc)}
+    toast(e.code==='kx/rules'?'Hệ thống chưa sẵn sàng cho bước này (Rules). Vui lòng báo quản trị viên.':gErr(e));
+  }
+};
+ACT.gchk=async()=>{
+  if(!G||!G.cred)return;
+  try{const{m}=await fbAuth(),us=G.cred.user;await m.reload(us);
+    if(!us.emailVerified)return toast('Gmail chưa được xác minh. Hãy mở email, bấm vào liên kết xác minh rồi thử lại.');
+    await us.getIdToken(true);
+    const id=G.id,nm=G.nm,now=Date.now();let ll=null;
+    try{ll=await DB.get('legacyLink',id)}catch(e){}
+    if(ll&&ll.uid!==us.uid)throw{code:'kx/linked'};
+    if(!ll){
+      try{await DB.batch([{t:'put',c:'legacyLink',id,o:{uid:us.uid,at:now}},{t:'put',c:'gmailIndex',id:nm,o:{uid:us.uid,legacyId:id,at:now}},{t:'put',c:'authMap',id:us.uid,o:{legacyId:id,email:G.em,at:now}},{t:'del',c:'claims',id:us.uid}])}
+      catch(e){throw{code:'kx/linked'}}
+    }
+    const u=await DB.get('users',id);if(!u)throw{code:'kx/nouser'};
+    G=null;toast('Đã xác minh Gmail. Từ lần sau hãy đăng nhập bằng Gmail và mật khẩu của bạn.');enter(u);
+  }catch(e){toast(e.code==='kx/linked'?'Tài khoản hoặc Gmail này đã được liên kết trước đó. Hãy đăng nhập bằng Gmail đã liên kết, hoặc liên hệ quản trị viên.':e.code==='kx/nouser'?'Không tìm thấy hồ sơ tài khoản.':gErr(e))}
+};
+ACT.gresend=async()=>{if(!G||!G.cred)return;try{const{m}=await fbAuth();await m.sendEmailVerification(G.cred.user);toast('Đã gửi lại email xác minh')}catch(e){toast(gErr(e))}};
+ACT.gback=async()=>{if(!G)return;try{if(_fa)await _fa.m.signOut(_fa.auth)}catch(e){}G.cred=null;G.em='';gateView()};
+ACT.gcancel=async()=>{try{if(_fa)await _fa.m.signOut(_fa.auth)}catch(e){}G=null;loginView()};
+ACT.forgot=async()=>{
+  const em=(prompt('Nhập Gmail đã liên kết với tài khoản của bạn:')||'').trim().toLowerCase();if(!em)return;
+  if(!gmNorm(em))return toast('Vui lòng nhập đúng địa chỉ Gmail.');
+  try{const{m,auth}=await fbAuth();await m.sendPasswordResetEmail(auth,em);toast('Nếu Gmail này đã liên kết, bạn sẽ nhận email đặt lại mật khẩu trong ít phút (kiểm tra cả thư rác).')}catch(e){toast(gErr(e))}
+};
+async function gmailLogin(em,pw){
+  try{const{m,auth}=await fbAuth(),c=await m.signInWithEmailAndPassword(auth,em,pw);
+    if(!c.user.emailVerified){
+      let cl=null;try{cl=await DB.get('claims',c.user.uid)}catch(e){}
+      if(!cl||!cl.legacyId){await m.signOut(auth);return toast('Gmail này chưa hoàn tất liên kết. Hãy đăng nhập bằng tên đăng nhập cũ để bắt đầu lại.')}
+      G={id:cl.legacyId,pw,pre:true,cred:c,em:cl.email||em,nm:gmNorm(cl.email||em)};
+      try{await m.sendEmailVerification(c.user);gateView('Gmail này chưa được xác minh. Chúng tôi vừa gửi lại email xác minh, hãy kiểm tra cả thư rác.')}
+      catch(e){gateView('Chưa gửi lại được email ('+gErr(e)+') Bạn có thể bấm "Gửi lại email" sau vài phút.')}
+      return;
+    }
+    const mp=await DB.get('authMap',c.user.uid),u=mp&&await DB.get('users',mp.legacyId);
+    if(!u){await m.signOut(auth);return toast('Gmail này chưa được liên kết với tài khoản nào.')}
+    enter(u);
+  }catch(e){toast(['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email'].includes(e&&e.code)?'Sai Gmail hoặc mật khẩu':e&&e.code==='kx/nocloud'?'Chưa kết nối cloud nên chưa đăng nhập bằng Gmail được.':gErr(e))}
+}
+async function setSecret(id,pw){const h=await sha(id+':'+pw);if(DB.app){await DB.put('userSecrets',id,{hash:h});return null}return h}
+
 ACT.out=m=>{AU.pause();const _f=document.getElementById('fab');if(_f)_f.remove();X&&X.stop&&X.stop();X=null;PR=null;S.off&&S.off();S.gOff&&S.gOff();S.gOff=null;S.nOff&&S.nOff();S.nOff=null;S.enr=null;sessionStorage.removeItem('edp_sess');sessionStorage.removeItem('edp_sid');S.user=null;loginView(typeof m==='string'?m:'')};
+const _out0=ACT.out;ACT.out=function(m){try{if(_fa)_fa.m.signOut(_fa.auth)}catch(e){}return _out0(m)};
 
 function shell(){
   const adm=S.user.role==='admin',sub=S.user.role==='sub';document.body.classList.toggle('nocopy',!isStaff(S.user));
@@ -795,8 +939,11 @@ const RULES=`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /{coll}/{doc} {
-      allow read, write: if coll in ['users','courses','lessons','questions','attempts','settings','enroll','sheets','pdfs','codes','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs','devices','orders'];
+      allow read, write: if coll in ['users','courses','lessons','questions','attempts','settings','enroll','sheets','pdfs','codes','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs','devices','orders','authMap','userSecrets','claims','legacyLink','gmailIndex'];
     }
+    match /diagAuth/{id} { allow read: if request.auth != null && request.auth.token.email_verified == true; }
+    match /diagLinked/{id} { allow read: if request.auth != null && exists(/databases/$(database)/documents/authMap/$(request.auth.uid)); }
+    match /diagAdmin/{id} { allow read: if request.auth != null && get(/databases/$(database)/documents/users/$(get(/databases/$(database)/documents/authMap/$(request.auth.uid)).data.legacyId)).data.role == 'admin'; }
   }
 }`;
 ACT.cprules=()=>{(navigator.clipboard?navigator.clipboard.writeText(RULES):Promise.reject()).then(()=>toast('Đã sao chép Rules'),()=>prompt('Sao chép Rules:',RULES))};
@@ -812,16 +959,19 @@ VIEWS.codes=async()=>{
 };
 FORM.code=async(f,d)=>{for(let i=0;i<Math.min(100,+d.qty||1);i++){const id=genCode();await DB.put('codes',id,{courseId:d.c,exp:d.exp,bound:d.bound.trim().toLowerCase(),usedBy:'',usedAt:0,at:Date.now()+i})}toast('Đã tạo mã');go('codes')};
 async function redeem(raw,cid){
-  const id=raw.trim().toUpperCase(),k=(await DB.list('codes')).find(x=>x.id===id);
+  const id=raw.trim().toUpperCase();let k=null;
+  try{k=await DB.get('codes',id)}catch(e){return toast('Không kiểm tra được mã ('+(e.code||e.message)+'). Hãy thử lại hoặc báo quản trị viên.')}
   if(!k)return toast('Mã không tồn tại');
   if(cid&&k.courseId!==cid)return toast('Mã này không thuộc bài ôn tập này');
   if(k.usedBy)return toast('Mã này đã được sử dụng');
   if(k.exp&&new Date(k.exp+'T23:59:59')<Date.now())return toast('Mã đã hết hạn');
   if(k.bound&&k.bound!==S.user.id)return toast('Mã này được cấp cho tài khoản khác');
-  const eid=S.user.id+'_'+k.courseId;
-  if((await DB.list('enroll')).some(e=>e.id===eid))return toast('Bạn đã có bài ôn tập này');
-  await DB.put('enroll',eid,{user:S.user.id,courseId:k.courseId,at:Date.now()});
-  await DB.put('codes',id,{...k,usedBy:S.user.id,usedAt:Date.now()});toast('Kích hoạt thành công');await loadEnr();return true;
+  const eid=S.user.id+'_'+k.courseId;let ex=null;
+  try{ex=await DB.get('enroll',eid)}catch(e){}
+  if(ex)return toast('Bạn đã có bài ôn tập này');
+  try{await DB.batch([{t:'put',c:'enroll',id:eid,o:{user:S.user.id,courseId:k.courseId,at:Date.now(),code:id}},{t:'put',c:'codes',id,o:{...k,usedBy:S.user.id,usedAt:Date.now()}}])}
+  catch(e){return toast('Không kích hoạt được mã ('+(e.code||e.message)+')')}
+  toast('Kích hoạt thành công');if(DB.invEnr)DB.invEnr();await loadEnr();return true;
 }
 FORM.redeem=async(f,d)=>{if(await redeem(d.code))go('my')};
 
@@ -837,13 +987,13 @@ VIEWS.bank=async()=>{
   const cs=await DB.list('courses');
   if(!cs.length)return $('#main').innerHTML='<h1>Ngân hàng đề</h1>'+noCourse;
   $('#main').innerHTML=`<h1>Ngân hàng đề</h1><div class="card"><div class="fg"><div><label>Bài ôn tập</label><select id="bc">${cOpts(cs)}</select></div><div><label>Bài học đang xem</label><select id="bl"></select></div></div><div style="margin-top:10px"><button type="button" class="btn o sm" data-act="dups">Tìm câu trùng lặp trong bài ôn tập</button></div><div id="dupbox"></div></div>
-  <form class="card" data-f="q" id="qf"><input type="hidden" name="qid"><div class="fg"><div><label>Thuộc bài học</label><select name="lid" id="lid"></select></div><div><label>Loại câu</label><select name="p"><option value="1">Phần I, nhiều lựa chọn</option><option value="1f">Phần I, điền từ (dùng ____ trong câu, A–D là ngân hàng từ)</option><option value="2">Phần II, đúng/sai (4 ý)</option><option value="3">Phần III, trả lời ngắn</option><option value="3c">Phần III, điền từ kéo thả (nhiều chỗ trống, chọn từ trong khung từ)</option></select></div>
-  <div><label>Đáp án: phần I là A–D, phần II là 4 ký tự Đ/S (ví dụ ĐSĐS), phần III là đáp số</label><input name="ans" required></div><div><label>Điền từ kéo thả: các từ đúng theo thứ tự chỗ trống, cách nhau bằng dấu ; (ví dụ Hà Nội ; Huế)</label><input name="dis" placeholder="Từ gây nhiễu, cách nhau bằng dấu ; (không bắt buộc, không giới hạn số từ)"></div></div>
+  <form class="card" data-f="q" id="qf"><input type="hidden" name="qid"><div class="fg"><div><label>Thuộc bài học</label><select name="lid" id="lid"></select></div><div><label>Loại câu</label><select name="p"><option value="1">Phần I, nhiều lựa chọn</option><option value="1f">Phần I, điền từ (dùng ____ trong câu, A–D là ngân hàng từ)</option><option value="2">Phần II, đúng/sai (4 ý)</option><option value="3">Phần III, trả lời ngắn</option></select></div>
+  <div><label>Đáp án: phần I là A–D, phần II là 4 ký tự Đ/S (ví dụ ĐSĐS), phần III là đáp số</label><input name="ans" required></div></div>
   <div style="margin-bottom:12px"><label>Nội dung câu hỏi</label><textarea name="text" required></textarea></div>
   <div style="margin-bottom:12px"><label>Hình ảnh minh họa (tùy chọn, tự thu nhỏ)</label><input name="img" type="file" accept="image/*"><label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--tx)"><input type="checkbox" name="rmimg" style="width:auto"> Xóa ảnh hiện có của câu này</label></div>
   <div class="fg">${[0,1,2,3].map(i=>`<div><label>${'ABCD'[i]}: lựa chọn (phần I) hoặc ý ${'abcd'[i]} (phần II)</label><input name="o${i}"></div>`).join('')}</div>
   <div style="margin-bottom:12px"><label>Giải thích</label><textarea name="exp"></textarea></div><div style="display:flex;gap:10px"><button class="btn" id="qsub">Thêm câu hỏi</button><button type="button" class="btn o" data-act="qreset">Hủy sửa</button></div></form>
-  <details class="card"><summary><b>Nhập hàng loạt (Excel, CSV hoặc JSON)</b></summary><div style="margin:10px 0 18px"><p class="mu sm">Chọn file Excel (.xlsx) hoặc CSV. Dòng đầu là tiêu đề, gồm các cột: <b>Loại</b> (1, 2, 3, <b>điền từ</b> hoặc <b>điền từ kéo thả</b>), <b>Nội dung</b>, <b>A</b>, <b>B</b>, <b>C</b>, <b>D</b>, <b>Đáp án</b>, <b>Giải thích</b> và <b>Bài học</b> (không bắt buộc; để trống thì nhập vào bài học đang xem). Nếu lưu CSV từ Excel, hãy chọn "CSV UTF-8" để không lỗi tiếng Việt. Web sẽ cho xem trước và báo dòng lỗi trước khi nhập.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="file" accept=".xlsx,.xls,.csv,.json,.txt" onchange="ACT.impfile(this)" style="max-width:340px"><button type="button" class="btn o sm" data-act="impTpl">Tải file mẫu (CSV)</button></div><div style="margin-top:14px"><b>Dán nhanh câu điền từ</b><p class="mu sm">Mỗi câu một dòng: <span class="mono">Câu có ____ chỗ trống | từ đúng | từ sai 1 | từ sai 2 | từ sai 3 | giải thích (không bắt buộc)</span>. Có thể copy các cột từ Excel dán thẳng vào (cách nhau bằng Tab). Web tự xếp từ đúng vào vị trí A–D ngẫu nhiên. Trong file Excel hoặc CSV, ghi cột Loại là <b>điền từ</b>, cột A–D là ngân hàng từ, cột Đáp án là chữ cái hoặc chính từ đúng.</p><textarea id="impt" class="mono" style="min-height:110px" placeholder="Thủ đô của Việt Nam là ____. | Hà Nội | Huế | Đà Nẵng | Cần Thơ | Hà Nội là thủ đô."></textarea><div style="margin-top:8px"><button type="button" class="btn b sm" data-act="imptext">Xem trước câu điền từ</button></div></div><div style="margin-top:14px"><b>Dán nhanh câu điền từ kéo thả</b><p class="mu sm">Mỗi câu một dòng: <span class="mono">Câu có ____ và ____ | từ đúng 1 ; từ đúng 2 | từ gây nhiễu 1 ; từ gây nhiễu 2 | giải thích</span>. Số chỗ trống ____ phải bằng số từ đúng, các từ đúng viết theo thứ tự chỗ trống. Từ gây nhiễu không bắt buộc và không giới hạn số lượng. Dán từ Excel (cách nhau bằng Tab) cũng được. Trong file Excel hoặc CSV: Loại ghi <b>điền từ kéo thả</b>, cột Đáp án ghi các từ đúng cách nhau bằng dấu ;, các từ gây nhiễu ghi ở cột A–D hoặc cột <b>Từ nhiễu</b>.</p><textarea id="imptc" class="mono" style="min-height:110px" placeholder="Việt Nam có thủ đô là ____ và thành phố lớn nhất là ____. | Hà Nội ; TP. Hồ Chí Minh | Huế ; Đà Nẵng ; Cần Thơ | Điền theo thứ tự."></textarea><div style="margin-top:8px"><button type="button" class="btn b sm" data-act="imptextc">Xem trước điền từ kéo thả</button></div></div><div id="impprev"></div></div><p class="mu sm"><b>Hoặc dán JSON.</b> Các câu sẽ được nhập vào bài học đang xem ở trên. Mỗi câu: {"part":1,"text":"...","opts":["a","b","c","d"],"ans":"B","exp":"..."}. Câu điền từ: thêm "fill":true và để chỗ trống ____ trong text. Điền từ kéo thả: {"cloze":true,"text":"... ____ ... ____","ans":["từ1","từ2"],"dis":["từ nhiễu"]}. Đáp án viết theo cùng quy tắc ở trên.</p><textarea id="imp" class="mono" style="min-height:120px"></textarea><div style="margin-top:10px"><button class="btn b" data-act="imp">Nhập vào bài học đang xem</button></div></details><div id="ql"></div>`;
+  <details class="card"><summary><b>Nhập hàng loạt (Excel, CSV hoặc JSON)</b></summary><div style="margin:10px 0 18px"><p class="mu sm">Chọn file Excel (.xlsx) hoặc CSV. Dòng đầu là tiêu đề, gồm các cột: <b>Loại</b> (1, 2, 3 hoặc <b>điền từ</b>), <b>Nội dung</b>, <b>A</b>, <b>B</b>, <b>C</b>, <b>D</b>, <b>Đáp án</b>, <b>Giải thích</b> và <b>Bài học</b> (không bắt buộc; để trống thì nhập vào bài học đang xem). Nếu lưu CSV từ Excel, hãy chọn "CSV UTF-8" để không lỗi tiếng Việt. Web sẽ cho xem trước và báo dòng lỗi trước khi nhập.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input type="file" accept=".xlsx,.xls,.csv,.json,.txt" onchange="ACT.impfile(this)" style="max-width:340px"><button type="button" class="btn o sm" data-act="impTpl">Tải file mẫu (CSV)</button></div><div style="margin-top:14px"><b>Dán nhanh câu điền từ</b><p class="mu sm">Mỗi câu một dòng: <span class="mono">Câu có ____ chỗ trống | từ đúng | từ sai 1 | từ sai 2 | từ sai 3 | giải thích (không bắt buộc)</span>. Có thể copy các cột từ Excel dán thẳng vào (cách nhau bằng Tab). Web tự xếp từ đúng vào vị trí A–D ngẫu nhiên. Trong file Excel hoặc CSV, ghi cột Loại là <b>điền từ</b>, cột A–D là ngân hàng từ, cột Đáp án là chữ cái hoặc chính từ đúng.</p><textarea id="impt" class="mono" style="min-height:110px" placeholder="Thủ đô của Việt Nam là ____. | Hà Nội | Huế | Đà Nẵng | Cần Thơ | Hà Nội là thủ đô."></textarea><div style="margin-top:8px"><button type="button" class="btn b sm" data-act="imptext">Xem trước câu điền từ</button></div></div><div id="impprev"></div></div><p class="mu sm"><b>Hoặc dán JSON.</b> Các câu sẽ được nhập vào bài học đang xem ở trên. Mỗi câu: {"part":1,"text":"...","opts":["a","b","c","d"],"ans":"B","exp":"..."}. Câu điền từ: thêm "fill":true và để chỗ trống ____ trong text. Đáp án viết theo cùng quy tắc ở trên.</p><textarea id="imp" class="mono" style="min-height:120px"></textarea><div style="margin-top:10px"><button class="btn b" data-act="imp">Nhập vào bài học đang xem</button></div></details><div id="ql"></div>`;
   if(S.cid&&cs.some(c=>c.id===S.cid))$('#bc').value=S.cid;
   $('#bc').onchange=()=>{S.cid=$('#bc').value;fillL('')};$('#bl').onchange=()=>{$('#lid').value=$('#bl').value;listQ()};
   fillL(S.lid||'');S.lid='';
@@ -858,51 +1008,47 @@ async function listQ(){
   QC=Object.fromEntries(qs.map(q=>[q.id,q]));
   $('#ql').innerHTML=`<div class="card"><div class="mu sm" style="margin-bottom:8px">${qs.length} câu hỏi ${l?'trong bài học này':'chưa gán bài học'}</div>${qs.length?`<table>${qs.map(q=>`<tr><td><span class="tag">${PNq(q)}</span></td><td>${q.img?'<span class="tag b">Có ảnh</span> ':''}${esc(q.text.slice(0,140))}</td><td class="mono">${esc(fc(q))}</td><td style="white-space:nowrap"><button class="btn o sm" data-act="qedit" data-i="${q.id}">Sửa</button> <button class="btn r sm" data-act="del" data-c="questions" data-i="${q.id}">Xóa</button></td></tr>`).join('')}</table>`:''}</div>`;
 }
-const ansStr=q=>q.cloze?q.ans.join(' ; '):q.part==1?'ABCD'[q.ans]:q.part==2?q.ans.map(v=>v?'Đ':'S').join(''):q.ans;
-const mkQ=(c,l,p,o)=>{if(o.cloze)return mkC(c,l,o);const ans=parseAns(p,o.ans);if(ans===null||!o.text)return null;const opts=[0,1,2,3].map(i=>(o.opts||[])[i]||'');if(p<3&&opts.some(x=>!x))return null;return{courseId:c,lessonId:l||'',part:p,text:String(o.text).trim(),opts:p<3?opts:[],ans,exp:o.exp||'',at:Date.now(),...(o.fill?{fill:true}:{}),...(typeof o.img==='string'&&/^(https?:|data:image)/.test(o.img)?{img:o.img}:{})}};
-FORM.q=async(f,d)=>{const old=d.qid&&QC[d.qid],q=mkQ($('#bc').value,d.lid,parseInt(d.p),{fill:/f$/.test(d.p),cloze:/c$/.test(d.p),dis:d.dis,text:d.text,ans:d.ans,exp:d.exp,opts:[d.o0,d.o1,d.o2,d.o3]});if(!q&&/c$/.test(d.p))return toast('Điền từ kéo thả: số chỗ trống ____ trong câu phải bằng số từ đúng (cách nhau bằng dấu ;)');if(q&&q.fill&&!hasBlank(q.text))return toast('Câu điền từ cần có chỗ trống ____ trong nội dung câu');if(!q)return toast('Câu hỏi hoặc đáp án chưa hợp lệ, kiểm tra lại các ô lựa chọn và đáp án');if(old)q.at=old.at;if(d.img&&d.img.size){try{q.img=await fitImg(d.img,900)}catch(e){return toast('Không đọc được ảnh hoặc ảnh quá lớn')}}else if(old&&old.img&&!d.rmimg)q.img=old.img;await DB.put('questions',d.qid||uid(),q);ACT.qreset();toast(old?'Đã cập nhật câu hỏi':'Đã thêm câu hỏi');listQ()};
+const ansStr=q=>q.part==1?'ABCD'[q.ans]:q.part==2?q.ans.map(v=>v?'Đ':'S').join(''):q.ans;
+const mkQ=(c,l,p,o)=>{const ans=parseAns(p,o.ans);if(ans===null||!o.text)return null;const opts=[0,1,2,3].map(i=>(o.opts||[])[i]||'');if(p<3&&opts.some(x=>!x))return null;return{courseId:c,lessonId:l||'',part:p,text:String(o.text).trim(),opts:p<3?opts:[],ans,exp:o.exp||'',at:Date.now(),...(o.fill?{fill:true}:{}),...(typeof o.img==='string'&&/^(https?:|data:image)/.test(o.img)?{img:o.img}:{})}};
+FORM.q=async(f,d)=>{const old=d.qid&&QC[d.qid],q=mkQ($('#bc').value,d.lid,parseInt(d.p),{fill:/f$/.test(d.p),text:d.text,ans:d.ans,exp:d.exp,opts:[d.o0,d.o1,d.o2,d.o3]});if(q&&q.fill&&!hasBlank(q.text))return toast('Câu điền từ cần có chỗ trống ____ trong nội dung câu');if(!q)return toast('Câu hỏi hoặc đáp án chưa hợp lệ, kiểm tra lại các ô lựa chọn và đáp án');if(old)q.at=old.at;if(d.img&&d.img.size){try{q.img=await fitImg(d.img,900)}catch(e){return toast('Không đọc được ảnh hoặc ảnh quá lớn')}}else if(old&&old.img&&!d.rmimg)q.img=old.img;await DB.put('questions',d.qid||uid(),q);ACT.qreset();toast(old?'Đã cập nhật câu hỏi':'Đã thêm câu hỏi');listQ()};
 ACT.dups=async()=>{const c=$('#bc').value,qs=(await DB.list('questions')).filter(q=>q.courseId===c),ls=await DB.list('lessons'),g={};qs.forEach(q=>{const k=nz(q.text);(g[k]=g[k]||[]).push(q)});S.dg=Object.values(g).filter(a=>a.length>1).map(a=>a.sort((x,y)=>x.at-y.at));const ln=id=>esc((ls.find(l=>l.id===id)||{}).title||'(chưa gán bài)'),n=S.dg.reduce((s,a)=>s+a.length-1,0);$('#dupbox').innerHTML=S.dg.length?`<div class="card" style="margin-top:12px"><p><b>${S.dg.length}</b> nhóm câu trùng, <b>${n}</b> câu thừa. Bấm "Giữ câu này" để giữ câu đó và xóa các câu còn lại trong nhóm (tức là thay thế), hoặc xóa tự động mọi bản trùng và giữ bản mới nhất hoặc cũ nhất.</p><button class="btn r sm" data-act="dupall" data-k="new">Xóa tất cả bản trùng (giữ bản mới nhất)</button> <button class="btn r sm" data-act="dupall" data-k="old">Xóa tất cả bản trùng (giữ bản cũ nhất)</button>${S.dg.map((a,gi)=>`<div style="margin-top:14px"><div class="sm"><b>${esc(a[0].text.slice(0,120))}</b></div>${a.map(q=>`<div class="sm" style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:4px 0"><span>${ln(q.lessonId)} · ${PNq(q)} · đáp án <span class="mono">${esc(fc(q))}</span> · ${new Date(q.at).toLocaleDateString('vi-VN')}</span><button class="btn o sm" data-act="dupkeep" data-g="${gi}" data-i="${q.id}">Giữ câu này</button></div>`).join('')}</div>`).join('')}</div>`:'<p class="mu sm" style="margin-top:10px">Không có câu hỏi trùng lặp trong bài ôn tập này.</p>'};
 ACT.dupkeep=async d=>{const a=S.dg[+d.g];if(!a||!confirm('Giữ câu này và xóa '+(a.length-1)+' câu trùng còn lại?'))return;for(const q of a)if(q.id!==d.i)await DB.del('questions',q.id);toast('Đã xử lý nhóm trùng');await ACT.dups();listQ()};
 ACT.dupall=async d=>{const nw=d.k==='new',g=S.dg||[],n=g.reduce((s,a)=>s+a.length-1,0);if(!n||!confirm('Xóa '+n+' câu trùng, giữ lại bản '+(nw?'mới':'cũ')+' nhất trong mỗi nhóm?'))return;for(const a of g)for(const q of nw?a.slice(0,-1):a.slice(1))await DB.del('questions',q.id);toast('Đã xóa '+n+' câu trùng');await ACT.dups();listQ()};
 ACT.qreset=()=>{const f=$('#qf');f.reset();f.elements.qid.value='';$('#qsub').textContent='Thêm câu hỏi';$('#lid').value=$('#bl').value};
-ACT.qedit=d=>{const q=QC[d.i],e=$('#qf').elements;e.qid.value=d.i;e.p.value=q.part+(q.fill?'f':q.cloze?'c':'');e.dis.value=q.cloze?disOf(q).join(' ; '):'';e.ans.value=ansStr(q);e.text.value=q.text;[0,1,2,3].forEach(i=>e['o'+i].value=q.opts[i]||'');e.exp.value=q.exp||'';$('#lid').value=q.lessonId||'';$('#qsub').textContent='Lưu thay đổi';$('#qf').scrollIntoView({block:'center'})};
+ACT.qedit=d=>{const q=QC[d.i],e=$('#qf').elements;e.qid.value=d.i;e.p.value=q.part+(q.fill?'f':'');e.ans.value=ansStr(q);e.text.value=q.text;[0,1,2,3].forEach(i=>e['o'+i].value=q.opts[i]||'');e.exp.value=q.exp||'';$('#lid').value=q.lessonId||'';$('#qsub').textContent='Lưu thay đổi';$('#qf').scrollIntoView({block:'center'})};
 /* ===== Nhập hàng loạt từ Excel / CSV / JSON ===== */
 const nz=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
 function csvParse(t){t=t.replace(/^\ufeff/,'');const f1=t.split(/\r?\n/,1)[0],sep=[',',';','\t'].map(c=>[c,f1.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0],rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===sep){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';rows.push(r);r=[]}else f+=c}if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(r=>r.some(x=>String(x).trim()))}
 function decodeBuf(b){try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return new TextDecoder('windows-1258').decode(b)}}
 let XJS=null;function loadXlsx(){return XJS||(XJS=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{XJS=null;no(new Error('Không tải được thư viện đọc Excel, hãy kiểm tra mạng hoặc dùng file CSV'))};document.head.append(s)}))}
 const PFX='(phuongan|luachon|y|option|opt)?';
-const HK=[['part',/^(loai|loaicau|loaicauhoi|phan|part|type)$/],['text',/^(noidung|noidungcauhoi|cauhoi|text|question)$/],['a',new RegExp('^'+PFX+'a$')],['b',new RegExp('^'+PFX+'b$')],['c',new RegExp('^'+PFX+'c$')],['d',new RegExp('^'+PFX+'d$')],['ans',/^(dapan|dapandung|ans|answer)$/],['exp',/^(giaithich|loigiai|exp|explanation)$/],['lesson',/^(baihoc|lesson)$/],['dis',/^(tunhieu|tugaynhieu|tuthem|tuconlai|distractors|dis)$/]];
+const HK=[['part',/^(loai|loaicau|loaicauhoi|phan|part|type)$/],['text',/^(noidung|noidungcauhoi|cauhoi|text|question)$/],['a',new RegExp('^'+PFX+'a$')],['b',new RegExp('^'+PFX+'b$')],['c',new RegExp('^'+PFX+'c$')],['d',new RegExp('^'+PFX+'d$')],['ans',/^(dapan|dapandung|ans|answer)$/],['exp',/^(giaithich|loigiai|exp|explanation)$/],['lesson',/^(baihoc|lesson)$/]];
 function toRecs(T){if(!T.length)throw new Error('File trống');const map=T[0].map(h=>{const k=nz(h),m=HK.find(([,re])=>re.test(k));return m?m[0]:null}),hasH=map.filter(Boolean).length>=2&&map.includes('text'),cols=hasH?map:['part','text','a','b','c','d','ans','exp'],body=hasH?T.slice(1):T;return body.map((r,i)=>{const o={row:i+(hasH?2:1)};cols.forEach((k,j)=>{if(k&&o[k]===undefined)o[k]=String(r[j]==null?'':r[j]).trim()});return o})}
 async function readFile(f){const n=f.name.toLowerCase(),b=await f.arrayBuffer();
   if(/\.(xlsx|xlsm|xls)$/.test(n)){const X=await loadXlsx(),wb=X.read(b,{type:'array'});return toRecs(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''}).filter(r=>r.some(x=>String(x).trim())))}
   const t=decodeBuf(b);
-  if(/\.json$/.test(n)){const a=JSON.parse(t);if(!Array.isArray(a))throw new Error('JSON phải là một mảng câu hỏi');return a.map((o,i)=>({row:i+1,part:String(o.part||'')+(o.fill?'f':'')+(o.cloze?'c':''),text:o.text,a:(o.opts||[])[0],b:(o.opts||[])[1],c:(o.opts||[])[2],d:(o.opts||[])[3],ans:Array.isArray(o.ans)?o.ans.join(';'):o.ans,dis:Array.isArray(o.dis)?o.dis.join(';'):o.dis,exp:o.exp,lesson:o.lesson}))}
+  if(/\.json$/.test(n)){const a=JSON.parse(t);if(!Array.isArray(a))throw new Error('JSON phải là một mảng câu hỏi');return a.map((o,i)=>({row:i+1,part:String(o.part||'')+(o.fill?'f':''),text:o.text,a:(o.opts||[])[0],b:(o.opts||[])[1],c:(o.opts||[])[2],d:(o.opts||[])[3],ans:o.ans,exp:o.exp,lesson:o.lesson}))}
   return toRecs(csvParse(t))}
-function recToQ(o,c,L,cur){const g=k=>String(o[k]==null?'':o[k]).trim(),v=nz(g('part')),cloze=/keo|cloze|^(iii|3)?c$/.test(v),fill=!cloze&&/dien|fill|^(i|1)?f$/.test(v);let p=0;if(cloze)p=3;else if(/iii$|3$/.test(v))p=3;else if(/ii$|2$/.test(v))p=2;else if(/i$|1$/.test(v)||fill)p=1;
+function recToQ(o,c,L,cur){const g=k=>String(o[k]==null?'':o[k]).trim(),v=nz(g('part')),fill=/dien|fill|^(i|1)?f$/.test(v);let p=0;if(/iii$|3$/.test(v))p=3;else if(/ii$|2$/.test(v))p=2;else if(/i$|1$/.test(v)||fill)p=1;
   const opts=['a','b','c','d'].map(g);if(!p)p=opts.some(Boolean)?1:3;
   if(!g('text'))return{err:'thiếu nội dung câu hỏi'};
-  let lid=cur;if(g('lesson')){const l=L.find(x=>nz(x.title)===nz(g('lesson')));if(!l)return{err:'không tìm thấy bài học "'+g('lesson')+'" trong bài ôn tập này'};lid=l.id}
-  if(cloze){const aw=wl(g('ans')),n=(g('text').match(/_{2,}/g)||[]).length;if(!aw.length)return{err:'thiếu các từ đúng (cột Đáp án, cách nhau bằng dấu ;)'};if(n!==aw.length)return{err:'số chỗ trống ____ ('+n+') khác số từ đúng ('+aw.length+')'};const q=mkC(c,lid,{text:g('text'),ans:aw,dis:[g('dis'),...opts].filter(Boolean).join(';'),exp:g('exp')});return q?{q}:{err:'dữ liệu không hợp lệ'}}
   if(fill&&!hasBlank(g('text')))return{err:'câu điền từ cần có chỗ trống ____ trong nội dung'};
   if(p<3&&opts.some(x=>!x))return{err:fill?'thiếu từ trong ngân hàng từ A–D':'thiếu phương án A–D'};
   let a=g('ans');
   if(fill&&a.length>1){const m=opts.map((x,i)=>nz(x)===nz(a)?i:-1).filter(i=>i>=0);if(m.length===1)a='ABCD'[m[0]]}
   a=p==1?a.replace(/[.):]+$/,''):p==2?a.replace(/[\s,;|\/-]/g,''):a;
   if(parseAns(p,a)===null)return{err:'đáp án không hợp lệ ('+(g('ans')||'trống')+')'};
+  let lid=cur;if(g('lesson')){const l=L.find(x=>nz(x.title)===nz(g('lesson')));if(!l)return{err:'không tìm thấy bài học "'+g('lesson')+'" trong bài ôn tập này'};lid=l.id}
   const q=mkQ(c,lid,p,{fill,text:g('text'),ans:a,exp:g('exp'),opts});return q?{q}:{err:'dữ liệu không hợp lệ'}}
 async function buildAll(recs){const c=$('#bc').value,l=$('#bl').value,L=(await DB.list('lessons')).filter(x=>x.courseId===c),ok=[],bad=[];recs.forEach(o=>{const r=recToQ(o,c,L,l);r.q?ok.push(r.q):bad.push('Dòng '+o.row+': '+r.err)});return{ok,bad}}
 async function impPreview(recs,name){const box=$('#impprev'),{ok,bad}=await buildAll(recs);const exq=new Set((await DB.list('questions')).filter(x=>x.courseId===$('#bc').value).map(x=>nz(x.text))),dn=ok.filter(q=>exq.has(nz(q.text))).length;S.impRecs=recs;box.innerHTML=`<div class="card" style="margin:10px 0"><p><b>${esc(name)}</b>: ${recs.length} dòng, <b>${ok.length}</b> câu hợp lệ${bad.length?`, <b>${bad.length}</b> dòng lỗi (sẽ bỏ qua)`:''}.</p>${dn?`<p class="sm"><b>${dn}</b> câu trùng với ngân hàng đề. Xử lý: <select id="impmode" style="width:auto"><option value="skip">Bỏ qua câu trùng</option><option value="replace">Thay thế câu cũ</option><option value="add">Vẫn thêm mới</option></select></p>`:''}${bad.length?`<div class="sm mu" style="margin-bottom:8px">${bad.slice(0,8).map(x=>esc(x)).join('<br>')}${bad.length>8?`<br>... và ${bad.length-8} dòng khác`:''}</div>`:''}${ok.slice(0,3).map(q=>`<div class="sm" style="margin-bottom:4px"><span class="tag">${PNq(q)}</span> ${esc(q.text.slice(0,100))} <span class="mono">(${esc(fc(q))})</span></div>`).join('')}${ok.length?`<div style="margin-top:10px"><button type="button" class="btn b" data-act="impgo">Nhập ${ok.length} câu vào bài học đang xem</button></div>`:''}</div>`}
 ACT.impfile=async el=>{const f=el.files&&el.files[0];if(!f)return;const box=$('#impprev');S.impRecs=null;box.innerHTML='<p class="mu sm">Đang đọc file...</p>';try{await impPreview(await readFile(f),f.name)}catch(e){box.innerHTML=`<p class="sm" style="color:#c0392b">Không đọc được file: ${esc(e.message||e)}</p>`}finally{el.value=''}};
 /* Dán nhanh câu điền từ: mỗi dòng "Câu có ____ | từ đúng | từ sai 1 | từ sai 2 | từ sai 3 | giải thích"; dán từ Excel (cách nhau bằng Tab) cũng được */
-ACT.imptextc=async()=>{const box=$('#impprev'),ls=($('#imptc').value||'').split(/\r?\n/).filter(x=>x.trim());if(!ls.length)return toast('Hãy dán ít nhất một dòng câu điền từ kéo thả');
-  const recs=[];ls.forEach((ln,i)=>{const f=(ln.includes('\t')?ln.split('\t'):ln.split('|')).map(x=>x.trim());if(i===0&&/^(noidung|cauhoi|cau)$/.test(nz(f[0])))return;recs.push({row:i+1,part:'điền từ kéo thả',text:f[0]||'',ans:f[1]||'',dis:f[2]||'',exp:f[3]||'',lesson:''})});
-  try{await impPreview(recs,'Văn bản đã dán')}catch(e){box.innerHTML=`<p class="sm" style="color:#c0392b">Lỗi: ${esc(e.message||e)}</p>`}};
 ACT.imptext=async()=>{const box=$('#impprev'),ls=($('#impt').value||'').split(/\r?\n/).filter(x=>x.trim());if(!ls.length)return toast('Hãy dán ít nhất một dòng câu điền từ');
   const recs=[];ls.forEach((ln,i)=>{const f=(ln.includes('\t')?ln.split('\t'):ln.split('|')).map(x=>x.trim());if(i===0&&/^(noidung|cauhoi|cau)$/.test(nz(f[0])))return;const[text,right,w1,w2,w3,exp]=f,r=Math.floor(Math.random()*4),bank=[w1||'',w2||'',w3||''];bank.splice(r,0,right||'');recs.push({row:i+1,part:'điền từ',text:text||'',a:bank[0],b:bank[1],c:bank[2],d:bank[3],ans:right?'ABCD'[r]:'',exp:exp||'',lesson:''})});
   try{await impPreview(recs,'Văn bản đã dán')}catch(e){box.innerHTML=`<p class="sm" style="color:#c0392b">Lỗi: ${esc(e.message||e)}</p>`}};
 ACT.impgo=async()=>{const recs=S.impRecs;if(!recs)return;const{ok}=await buildAll(recs);if(!ok.length)return toast('Không có câu hợp lệ để nhập');$('#impprev').innerHTML='<p class="mu sm">Đang nhập '+ok.length+' câu...</p>';S.impRecs=null;const mode=($('#impmode')||{}).value||'add',ex=new Map((await DB.list('questions')).filter(x=>x.courseId===$('#bc').value).map(x=>[nz(x.text),x]));let i=0,n=0,rp=0,sk=0;for(const q of ok){const e=ex.get(nz(q.text));q.at+=i++;if(e&&mode==='skip'){sk++;continue}if(e&&mode==='replace'){await DB.put('questions',e.id,{...q,lessonId:e.lessonId||q.lessonId,at:e.at,...(e.img&&!q.img?{img:e.img}:{})});rp++;continue}await DB.put('questions',uid(),q);n++}toast('Đã thêm '+n+', thay thế '+rp+', bỏ qua '+sk+' câu');$('#impprev').innerHTML='';listQ()};
-ACT.impTpl=()=>{const R=[['Loại','Nội dung','A','B','C','D','Đáp án','Giải thích','Bài học'],['1','Thủ đô của Việt Nam là gì?','Hà Nội','Huế','Đà Nẵng','Cần Thơ','A','Hà Nội là thủ đô của nước ta.',''],['2','Xét các phát biểu về số nguyên tố','2 là số nguyên tố','9 là số nguyên tố','7 là số nguyên tố','1 là số nguyên tố','ĐSĐS','2 và 7 là số nguyên tố; 9 và 1 thì không.',''],['điền từ','Thủ đô của Việt Nam là ____.','Hà Nội','Huế','Đà Nẵng','Cần Thơ','A','Chọn từ đúng điền vào chỗ trống.',''],['điền từ kéo thả','Việt Nam có thủ đô là ____ và thành phố lớn nhất là ____.','Huế','Đà Nẵng','','','Hà Nội;TP. Hồ Chí Minh','Điền các từ theo thứ tự chỗ trống; Huế và Đà Nẵng là từ gây nhiễu.',''],['3','Tính 12 × 3','','','','','36','12 × 3 = 36.','']],q=v=>'"'+String(v).replace(/"/g,'""')+'"',u=URL.createObjectURL(new Blob(['\ufeff'+R.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='mau-nhap-cau-hoi.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)};
+ACT.impTpl=()=>{const R=[['Loại','Nội dung','A','B','C','D','Đáp án','Giải thích','Bài học'],['1','Thủ đô của Việt Nam là gì?','Hà Nội','Huế','Đà Nẵng','Cần Thơ','A','Hà Nội là thủ đô của nước ta.',''],['2','Xét các phát biểu về số nguyên tố','2 là số nguyên tố','9 là số nguyên tố','7 là số nguyên tố','1 là số nguyên tố','ĐSĐS','2 và 7 là số nguyên tố; 9 và 1 thì không.',''],['điền từ','Thủ đô của Việt Nam là ____.','Hà Nội','Huế','Đà Nẵng','Cần Thơ','A','Chọn từ đúng điền vào chỗ trống.',''],['3','Tính 12 × 3','','','','','36','12 × 3 = 36.','']],q=v=>'"'+String(v).replace(/"/g,'""')+'"',u=URL.createObjectURL(new Blob(['\ufeff'+R.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='mau-nhap-cau-hoi.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)};
 ACT.imp=async()=>{let a;try{a=JSON.parse($('#imp').value)}catch(e){return toast('JSON không hợp lệ')}if(!Array.isArray(a))return toast('JSON phải là một mảng câu hỏi');let n=0;for(const[i,o]of a.entries()){const fl=!!(o.fill||/dien|fill/.test(nz(o.type||''))),q=fl&&!hasBlank(o.text)?null:mkQ($('#bc').value,$('#bl').value,fl?1:+o.part,{...o,fill:fl});if(q){q.at+=i;await DB.put('questions',uid(),q);n++}}toast(`Đã nhập ${n}/${a.length} câu`);$('#imp').value='';listQ()};
 
 /* ---- Bài học trong bài ôn tập (quản trị) ---- */
@@ -944,24 +1090,15 @@ VIEWS.course=async()=>{
 
 /* ---- Làm bài: giao diện một trang, đổi câu không tải lại, không cuộn nhảy ---- */
 const norm=s=>String(s||'').trim().toLowerCase().replace(',','.').replace(/\s/g,'');
-const grade=(q,a)=>q.cloze?czGrade(q,a):q.part==1?(a===q.ans?1:0):q.part==2?[0,.1,.25,.5,1][q.ans.filter((v,i)=>a&&a[i]===v).length]:(norm(a)&&norm(a)===norm(q.ans)?1:0);
-const isAns=(q,a)=>q.cloze?!!a&&a.some(v=>v!=null):q.part==1?a!=null:q.part==2?!!a&&a.some(v=>v!=null):!!norm(a);
-const fa=(q,a)=>a==null?'chưa trả lời':q.cloze?q.ans.map((_,i)=>a[i]!=null?q.bank[a[i]]:'—').join(', '):q.part==1?'ABCD'[a]:q.part==2?a.map((v,i)=>'abcd'[i]+':'+(v==null?'-':v?'Đ':'S')).join(' '):a;
-const fc=q=>q.cloze?q.ans.join(', '):q.part==1?'ABCD'[q.ans]:q.part==2?q.ans.map((v,i)=>'abcd'[i]+':'+(v?'Đ':'S')).join(' '):q.ans;
-ACT.czpick=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;const n=czMove(c.q,c.a,+d.w,null);if(!n)return toast('Các ô trống đã đầy. Bấm vào một từ đã điền để gỡ ra.');c.set(n)};
-ACT.czrm=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;const a=c.q.ans.map((_,i)=>(c.a&&c.a[i]!=null?c.a[i]:null));a[+d.s]=null;c.set(a)};
-ACT.czclr=(d,b)=>{const c=czCtx(b);if(!c||c.lock)return;c.set(c.q.ans.map(()=>null))};
-document.addEventListener('dragstart',e=>{const t=e.target.closest&&e.target.closest('.cz [data-w],.cz [data-cw]');if(!t)return;e.dataTransfer.setData('text/plain','cz:'+(t.dataset.w!=null?t.dataset.w:t.dataset.cw));e.dataTransfer.effectAllowed='move'});
-document.addEventListener('dragover',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s:not(.ok2):not(.bad2),.cz .cz-bank');if(t){e.preventDefault();t.classList.add('over')}});
-document.addEventListener('dragleave',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s,.cz .cz-bank');if(t)t.classList.remove('over')});
-document.addEventListener('drop',e=>{const t=e.target.closest&&e.target.closest('.cz .cz-s,.cz .cz-bank');if(!t)return;t.classList.remove('over');const m=/^cz:(\d+)$/.exec(e.dataTransfer.getData('text/plain')||'');if(!m)return;e.preventDefault();const c=czCtx(t);if(!c||c.lock)return;const w=+m[1];
-  if(t.classList.contains('cz-bank')){const a=c.q.ans.map((_,i)=>(c.a&&c.a[i]!=null?c.a[i]:null)),o=a.indexOf(w);if(o>=0){a[o]=null;c.set(a)}return}
-  const n=czMove(c.q,c.a,w,+t.dataset.slot);if(n)c.set(n)});
+const grade=(q,a)=>q.part==1?(a===q.ans?1:0):q.part==2?[0,.1,.25,.5,1][q.ans.filter((v,i)=>a&&a[i]===v).length]:(norm(a)&&norm(a)===norm(q.ans)?1:0);
+const isAns=(q,a)=>q.part==1?a!=null:q.part==2?!!a&&a.some(v=>v!=null):!!norm(a);
+const fa=(q,a)=>a==null?'chưa trả lời':q.part==1?'ABCD'[a]:q.part==2?a.map((v,i)=>'abcd'[i]+':'+(v==null?'-':v?'Đ':'S')).join(' '):a;
+const fc=q=>q.part==1?'ABCD'[q.ans]:q.part==2?q.ans.map((v,i)=>'abcd'[i]+':'+(v?'Đ':'S')).join(' '):q.ans;
 ACT.start=async d=>{
   const c=(await DB.list('courses')).find(x=>x.id===d.c),all=await DB.list('questions'),qs=[];let l=null;
   if(d.l){l=(await DB.list('lessons')).find(x=>x.id===d.l);[1,2,3].forEach(p=>{const g=all.filter(q=>q.lessonId===l.id&&q.part===p).sort((a,b)=>a.at-b.at);qs.push(...(l.shuf?shuffle(g):g))})}
   else[1,2,3].forEach(p=>qs.push(...shuffle(all.filter(q=>q.courseId===c.id&&q.part===p)).slice(0,c['n'+p])));
-  qs.splice(0,qs.length,...qs.map(q=>czSh((l||c).shufo?shO(q):q)));if(!qs.length)return toast(l?'Bài học chưa có câu hỏi':'Bài ôn tập chưa có câu hỏi');
+  if((l||c).shufo)qs.splice(0,qs.length,...qs.map(shO));if(!qs.length)return toast(l?'Bài học chưa có câu hỏi':'Bài ôn tập chưa có câu hỏi');
   const A={id:uid(),user:S.user.id,name:S.user.name,courseId:c.id,lessonId:l?l.id:'',courseName:c.name+(l?' / '+l.title:''),start:Date.now(),mins:l?(l.mins||0):c.mins,qs:qs.map(strip),ans:{},cur:0,answered:0,status:'doing',score:null,ip:await getIP(),updated:Date.now()};
   await DB.put('attempts',A.id,A);exam(A);
 };
@@ -974,12 +1111,12 @@ function exam(A){
   const draw=()=>{const q=qs[A.cur],a=A.ans[q.id];let b='';
     if(q.part==1)b=q.opts.map((o,i)=>`<button class="opt ${a===i?'on':''}" data-act="xo" data-i="${i}"><b>${'ABCD'[i]}</b>${esc(o)}</button>`).join('');
     else if(q.part==2)b=q.opts.map((o,i)=>`<div class="tf"><span><b>${'abcd'[i]})</b> ${esc(o)}</span><span><button class="opt ${a&&a[i]===true?'on':''}" data-act="xt" data-i="${i}" data-v="1">Đúng</button><button class="opt ${a&&a[i]===false?'on':''}" data-act="xt" data-i="${i}" data-v="0">Sai</button></span></div>`).join('');
-    else if(q.cloze)b=czBox(q,a,'x',false);else b=`<input id="sa" value="${esc(a||'')}" placeholder="Nhập đáp số" autocomplete="off">`;
-    $('#qp').innerHTML=`<div class="mu">${PNq(q)}, câu ${A.cur+1}/${qs.length}</div>${q.cloze?'':`<div class="qt">${fx(q.text)}</div>`}${qimg(q)}${b}<div style="display:flex;justify-content:space-between;margin-top:16px"><button class="btn o" data-act="xgo" data-i="${A.cur-1}" ${A.cur?'':'disabled'}>Câu trước</button>${A.cur<qs.length-1?`<button class="btn o" data-act="xgo" data-i="${A.cur+1}">Câu sau</button>`:`<button class="btn" data-act="xsubmit">Nộp bài</button>`}</div>`;pal()};
+    else b=`<input id="sa" value="${esc(a||'')}" placeholder="Nhập đáp số" autocomplete="off">`;
+    $('#qp').innerHTML=`<div class="mu">${PNq(q)}, câu ${A.cur+1}/${qs.length}</div><div class="qt">${fx(q.text)}</div>${qimg(q)}${b}<div style="display:flex;justify-content:space-between;margin-top:16px"><button class="btn o" data-act="xgo" data-i="${A.cur-1}" ${A.cur?'':'disabled'}>Câu trước</button>${A.cur<qs.length-1?`<button class="btn o" data-act="xgo" data-i="${A.cur+1}">Câu sau</button>`:`<button class="btn" data-act="xsubmit">Nộp bài</button>`}</div>`;pal()};
   const tick=()=>{if(!A.mins){const t=$('#tm');if(t){t.textContent='Không giới hạn';t.style.fontSize='18px'}return}const left=A.start+A.mins*60000-Date.now();if($('#tm'))$('#tm').textContent=mmss(left);if(left<=0){toast('Hết giờ, hệ thống tự nộp bài');submit()}};
   const iv=[setInterval(tick,1000),setInterval(save,10000)];
   const submit=async()=>{X.stop();const sum=qs.reduce((s,q)=>s+grade(q,A.ans[q.id]),0);A.status='done';A.score=Math.round(sum/qs.length*1000)/100;A.end=Date.now();await save();X=null;await medal(A);result(A,true)};
-  X={q:()=>qs[A.cur],a:()=>A.ans[qs[A.cur].id],stop:()=>iv.forEach(clearInterval),
+  X={stop:()=>iv.forEach(clearInterval),
     set:(v)=>{A.ans[qs[A.cur].id]=v;save();draw()},
     go:i=>{if(i>=0&&i<qs.length){A.cur=i;draw()}},submit,
     exit:async()=>{await save();go(A.lessonId?'course':'cat')},
@@ -1001,7 +1138,7 @@ ACT.prac=async d=>{
   const all=await DB.list('questions');let qs;
   if(d.l){const l=(await DB.list('lessons')).find(x=>x.id===d.l);qs=[1,2,3].flatMap(p=>{const g=all.filter(q=>q.lessonId===l.id&&q.part===p).sort((a,b)=>a.at-b.at);return l.shuf?shuffle(g):g})}
   else qs=shuffle(all.filter(q=>q.courseId===d.c));
-  const so=d.l?((await DB.list('lessons')).find(x=>x.id===d.l)||{}).shufo:((await DB.get('courses',d.c))||{}).shufo;qs=qs.map(q=>czSh(so?shO(q):q));if(!qs.length)return toast('Chưa có câu hỏi để luyện tập');
+  const so=d.l?((await DB.list('lessons')).find(x=>x.id===d.l)||{}).shufo:((await DB.get('courses',d.c))||{}).shufo;if(so)qs=qs.map(shO);if(!qs.length)return toast('Chưa có câu hỏi để luyện tập');
   S.cid=d.c;PR={qs,i:0,ans:{},done:{},fin:false,so:!!so};practice();
 };
 function practice(){
@@ -1013,11 +1150,11 @@ function practice(){
   if(q.part==1)b=q.opts.map((o,i)=>`<button class="opt ${ck?(i===q.ans?'ok2':a===i?'bad2':''):(a===i?'on':'')}" data-act="pro" data-i="${i}" ${dis}><b>${'ABCD'[i]}</b>${esc(o)}</button>`).join('');
   else if(q.part==2){const cl=(i,val)=>{const v=a&&a[i];return ck?(q.ans[i]===val?'ok2':v===val?'bad2':''):(v===val?'on':'')};
     b=q.opts.map((o,i)=>`<div class="tf"><span><b>${'abcd'[i]})</b> ${esc(o)}</span><span><button class="opt ${cl(i,true)}" data-act="prt" data-i="${i}" data-v="1" ${dis}>Đúng</button><button class="opt ${cl(i,false)}" data-act="prt" data-i="${i}" data-v="0" ${dis}>Sai</button></span></div>`).join('')+(ck?'':'<button class="btn" data-act="prc" style="margin-top:8px">Kiểm tra</button>')}
-  else if(q.cloze)b=czBox(q,a,'p',ck)+(ck?'':'<button class="btn" data-act="prc" style="margin-top:10px">Kiểm tra</button>');else b=`<input id="pa" value="${esc(a||'')}" placeholder="Nhập đáp số" autocomplete="off" ${dis}>`+(ck?'':'<button class="btn" data-act="prc" style="margin-top:10px">Kiểm tra</button>');
+  else b=`<input id="pa" value="${esc(a||'')}" placeholder="Nhập đáp số" autocomplete="off" ${dis}>`+(ck?'':'<button class="btn" data-act="prc" style="margin-top:10px">Kiểm tra</button>');
   const g=ck?grade(q,a):0;
   $('#main').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h1 style="margin:0">Luyện tập</h1><button class="btn o sm" data-act="prx">Thoát</button></div>
   <div class="bar" style="margin-bottom:6px"><i style="width:${(PR.i+1)/n*100}%"></i></div><div class="mu sm" style="margin-bottom:12px">Câu ${PR.i+1}/${n}, đã đúng ${right}</div>
-  <div class="card"><div class="mu sm">${PNq(q)}</div>${q.cloze?'':`<div class="qt">${fx(q.text)}</div>`}${qimg(q)}${b}
+  <div class="card"><div class="mu sm">${PNq(q)}</div><div class="qt">${fx(q.text)}</div>${qimg(q)}${b}
   ${ck?`<div class="card ${g==1?'ok':'bad'}" style="margin:14px 0 0"><b>${g==1?'Chính xác':'Chưa đúng'}</b><p class="sm" style="margin:6px 0">Đáp án đúng: <b>${esc(fc(q))}</b></p>${q.exp?`<p class="sm mu" style="margin:0;white-space:pre-wrap">${fx(q.exp)}</p>`:''}</div>`:''}
   <div style="display:flex;justify-content:space-between;margin-top:16px"><button class="btn o" data-act="prp" ${PR.i?'':'disabled'}>Câu trước</button><button class="btn ${ck?'':'o'}" data-act="prn">${PR.i<n-1?'Câu sau':'Hoàn thành'}</button></div></div>`;
 }
@@ -1026,7 +1163,7 @@ ACT.prt=d=>{const q=PR.qs[PR.i];if(PR.done[q.id])return;const r=(PR.ans[q.id]||[
 ACT.prc=()=>{const q=PR.qs[PR.i];if(PR.done[q.id])return;if(!isAns(q,PR.ans[q.id]))return toast('Hãy chọn hoặc nhập đáp án trước khi kiểm tra');PR.done[q.id]=true;practice()};
 ACT.prn=()=>{if(PR.i<PR.qs.length-1)PR.i++;else PR.fin=true;practice()};
 ACT.prp=()=>{if(PR.i>0)PR.i--;practice()};
-ACT.prr=()=>{PR={qs:shuffle(PR.qs).map(x=>czSh(PR.so?shO(x):x)),i:0,ans:{},done:{},fin:false,so:PR.so};practice()};
+ACT.prr=()=>{PR={qs:shuffle(PR.qs).map(x=>PR.so?shO(x):x),i:0,ans:{},done:{},fin:false,so:PR.so};practice()};
 ACT.prx=()=>{PR=null;go('course')};
 
 /* ---- Nhật ký đăng nhập và IP (quản trị) ---- */
@@ -1053,13 +1190,24 @@ FORM.pw=async(f,d)=>{
   if(d.new!==d.new2)return toast('Hai mật khẩu mới không khớp');
   if(d.new===d.old)return toast('Mật khẩu mới phải khác mật khẩu hiện tại');
   const u=await DB.get('users',S.user.id);
-  if(!u||u.hash!==await sha(u.id+':'+d.old))return toast('Mật khẩu hiện tại không đúng');
-  const n={...u,hash:await sha(u.id+':'+d.new),mustChange:false};await DB.put('users',u.id,n);S.user=n;f.reset();toast('Đã đổi mật khẩu');go(n.role==='admin'?'home':'cat');
+  if(!u)return;let n;
+  if(DB.app){
+    try{const{m,auth}=await fbAuth(),fu=auth.currentUser;if(!fu)return toast('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.');
+      await m.reauthenticateWithCredential(fu,m.EmailAuthProvider.credential(fu.email,d.old));await m.updatePassword(fu,d.new)}
+    catch(e){return toast(['auth/invalid-credential','auth/wrong-password'].includes(e.code)?'Mật khẩu hiện tại không đúng':gErr(e))}
+    n={...u,mustChange:false};await DB.put('users',u.id,n);
+  }else{
+    if(u.hash!==await sha(u.id+':'+d.old))return toast('Mật khẩu hiện tại không đúng');
+    n={...u,hash:await sha(u.id+':'+d.new),mustChange:false};await DB.put('users',u.id,n);
+  }
+  S.user=n;f.reset();toast('Đã đổi mật khẩu');go(n.role==='admin'?'home':'cat');
 };
 ACT.pwreset=async d=>{
   const u=await DB.get('users',d.i);if(!u||!confirm('Đặt lại mật khẩu của '+u.name+'? Mật khẩu cũ sẽ không dùng được nữa.'))return;
+  if(DB.app){let mp=null;try{mp=(await DB.list('authMap')).find(x=>x.legacyId===u.id)}catch(e){}
+    if(mp){try{const{m,auth}=await fbAuth();await m.sendPasswordResetEmail(auth,mp.email);return toast('Tài khoản này đã liên kết Gmail, đã gửi email đặt lại mật khẩu tới '+mp.email)}catch(e){return toast(gErr(e))}}}
   const A='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let pw='';crypto.getRandomValues(new Uint8Array(8)).forEach(n=>pw+=A[n%A.length]);
-  await DB.put('users',u.id,{...u,hash:await sha(u.id+':'+pw),mustChange:true});(S.fresh=S.fresh||[]).push({user:u.id,pw});go('users');
+  if(DB.app){await DB.put('userSecrets',u.id,{hash:await sha(u.id+':'+pw)});await DB.put('users',u.id,{...u,mustChange:true})}else await DB.put('users',u.id,{...u,hash:await sha(u.id+':'+pw),mustChange:true});(S.fresh=S.fresh||[]).push({user:u.id,pw});go('users');
 };
 
 /* ---- Thông báo ---- */
@@ -1230,7 +1378,7 @@ VIEWS.users=async()=>{
   $('#main').innerHTML=`<h1>Người dùng</h1><form class="card" data-f="user"><div class="fg"><div><label>Họ tên</label><input name="name" required></div><div><label>Tên đăng nhập</label><input name="user" required pattern="[A-Za-z0-9._\\-]+"></div><div><label>Mật khẩu (từ 6 ký tự)</label><input name="pw" required minlength="6"></div><div><label>Vai trò</label><select name="role"><option value="student">Học viên</option><option value="sub">Phó quản trị (xem thống kê, gửi thông báo)</option><option value="admin">Quản trị viên</option></select></div></div><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin-bottom:12px"><input type="checkbox" name="must" checked style="width:auto"> Bắt buộc đổi mật khẩu khi đăng nhập lần đầu</label><button class="btn">Tạo tài khoản</button></form>${S.fresh&&S.fresh.length?`<div class="card ok"><h3>Thông tin đăng nhập mới</h3><p class="mu sm">Mật khẩu chỉ hiện ở đây cho đến khi bạn rời khỏi mục này hoặc tải lại trang, vì web không lưu mật khẩu dạng đọc được. Hãy sao chép và gửi cho học viên.</p><textarea readonly class="mono" onclick="this.select()">${esc(S.fresh.map(x=>x.user+' / '+x.pw).join('\n'))}</textarea></div>`:''}
   <div class="card"><table><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Gói</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.name)}</td><td class="id">${esc(u.id)}</td><td>${u.role==='admin'?'Quản trị':u.role==='sub'?'Phó quản trị':'Học viên'}</td><td>${isStaff(u)?'–':`<select onchange="ACT.settier('${esc(u.id)}',this.value)" style="width:auto">${[['free','Free'],['plus','Plus'],['pro','Pro']].map(([v,n])=>`<option value="${v}" ${(u.tier||'free')===v?'selected':''}>${n}</option>`).join('')}</select>`}</td><td>${u.id===S.user.id?'':`${u.role==='admin'?'':`<button class="btn o sm" data-act="setrole" data-i="${u.id}">${u.role==='sub'?'Gỡ phó quản trị':'Làm phó quản trị'}</button> `}<button class="btn o sm" data-act="pwreset" data-i="${u.id}">Đặt lại mật khẩu</button> <button class="btn r sm" data-act="del" data-c="users" data-i="${u.id}">Xóa</button>`}</td></tr>`).join('')}</table></div>`;
 };
-FORM.user=async(f,d)=>{const id=d.user.trim().toLowerCase();if((await DB.list('users')).some(u=>u.id===id))return toast('Tên đăng nhập đã tồn tại');await DB.put('users',id,{id,name:d.name.trim(),role:d.role,hash:await sha(id+':'+d.pw),mustChange:!!d.must});(S.fresh=S.fresh||[]).push({user:id,pw:d.pw});toast('Đã tạo tài khoản');go('users')};
+FORM.user=async(f,d)=>{const id=d.user.trim().toLowerCase();if((await DB.list('users')).some(u=>u.id===id))return toast('Tên đăng nhập đã tồn tại');const _h=await setSecret(id,d.pw);await DB.put('users',id,{id,name:d.name.trim(),role:d.role,...(_h?{hash:_h}:{}),mustChange:!!d.must});(S.fresh=S.fresh||[]).push({user:id,pw:d.pw});toast('Đã tạo tài khoản');go('users')};
 VIEWS.set=()=>{
   $('#main').innerHTML=`<h1>Cài đặt</h1><div class="card"><b>Nơi lưu dữ liệu hiện tại:</b> ${MODE}<div style="margin-top:10px">${badge()} <span class="sm">${PID?'Đã đồng bộ cloud: '+esc(PID):'Chưa đồng bộ, đang dùng chế độ cục bộ'}</span> <button class="btn o sm" data-act="ping">Kiểm tra kết nối</button></div></div>
   ${localStorage.getItem('edp_fbcfg')?`<div class="card"><h3>Cho học viên dùng chung cloud</h3><p class="mu sm">Cấu hình vừa dán chỉ nằm trong trình duyệt của bạn nên máy học viên chưa thấy. Mở <code>index.html</code>, thay dòng <code>const EMBEDDED_CFG=null;</code> bằng dòng dưới, rồi đưa lại lên GitHub.</p><textarea readonly class="mono" onclick="this.select()">const EMBEDDED_CFG=${esc(localStorage.getItem('edp_fbcfg'))};</textarea></div>`:''}${siteForm()}<form class="card" data-f="fb"><h3>Kết nối Firebase Cloud Firestore</h3><p class="mu sm">Dán đối tượng firebaseConfig (JSON) lấy từ Firebase Console. Sau khi lưu, trang tải lại và dùng Firestore với các collection: users, courses, codes, questions, enroll, attempts. Dữ liệu đang lưu cục bộ không tự chuyển sang Firestore.</p>
@@ -1311,7 +1459,7 @@ ACT.fflip=()=>{FL.f=!FL.f;fdraw()};ACT.fyes=()=>{FL.i++;FL.f=false;fdraw()};ACT.
 /* ===== Chơi & chinh phục (Pro) ===== */
 let GM=null;
 const gpId=()=>'gp_'+S.user.id;
-async function gpGet(){try{return(await DB.list('settings')).find(x=>x.id===gpId())||{done:{},wrong:[]}}catch(e){return{done:{},wrong:[]}}}
+async function gpGet(){try{return(await DB.get('settings',gpId()))||{done:{},wrong:[]}}catch(e){return{done:{},wrong:[]}}}
 VIEWS.game=async()=>{if(S.user.tier!=='pro'){$('#main').innerHTML=`<section class="kx-hero"><span class="eyebrow">ĐẶC QUYỀN PRO</span><h1>Chơi &amp; chinh phục</h1><p>Hóa thân nhà thám hiểm 3 tim, vượt từng thử thách. Dành cho tài khoản Pro.</p><button class="btn" data-act="go" data-v="show">Xem tiến độ điểm</button></section>`;return}
   const[cs,ls,qs,gp]=await Promise.all([DB.list('courses'),DB.list('lessons'),DB.list('questions'),gpGet()]),ok=cs.filter(c=>S.enr&&S.enr.has(c.id)),c=ok.find(x=>x.id===S.gc)||ok[0];
   if(c)S.gc=c.id;const L=c?ls.filter(l=>l.courseId===c.id).sort((a,b)=>(a.order||0)-(b.order||0)):[],pq=l=>qs.filter(q=>q.lessonId===l.id&&q.part!=2).length,wr=c?qs.filter(q=>q.courseId===c.id&&(gp.wrong||[]).includes(q.id)&&q.part!=2).length:0;
@@ -1319,7 +1467,7 @@ VIEWS.game=async()=>{if(S.user.tier!=='pro'){$('#main').innerHTML=`<section clas
   ${c?`<div class="card"><div class="fg"><div><label>Bài ôn</label><select onchange="S.gc=this.value;go('game')">${ok.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div><div><label>Điểm mục tiêu</label><select id="gtg">${[100,300,500,1000,2000,5000,10000].map(v=>`<option>${v}</option>`).join('')}</select></div></div>
   ${L.map((l,i)=>{const open=i===0||gp.done[L[i-1].id],n=pq(l);return`<div class="gch ${open?'':'lock'}"><div><b>${open?(gp.done[l.id]?'✅':'🧭'):'🔒'} Thử thách ${i+1}: ${esc(l.title)}</b><div class="mu sm">${n} câu${open?'':' · hoàn thành thử thách trước để mở khóa'}</div></div><button class="btn sm" data-act="gplay" data-l="${l.id}" ${open&&n?'':'disabled'}>Chơi</button></div>`}).join('')||'<p class="mu">Bài ôn này chưa có bài học nào.</p>'}
   <div class="gch"><div><b>🔁 Ôn lại câu đã sai</b><div class="mu sm">${wr} câu được lưu</div></div><button class="btn o sm" data-act="gplay" data-l="WRONG" ${wr?'':'disabled'}>Ôn luyện</button></div></div>`:'<div class="card mu">Bạn chưa tham gia bài ôn nào. Hãy vào Kho môn học để tham gia.</div>'}`};
-ACT.gplay=async d=>{const qs=(await DB.list('questions')),gp=await gpGet();let l=d.l==='WRONG'?qs.filter(q=>q.courseId===S.gc&&(gp.wrong||[]).includes(q.id)):qs.filter(q=>q.lessonId===d.l);l=shuffle(l.filter(q=>q.part!=2&&!q.cloze));{const lo=d.l==='WRONG'?null:(await DB.list('lessons')).find(x=>x.id===d.l),co=await DB.get('courses',S.gc);if((lo||co||{}).shufo)l=l.map(shO)}if(!l.length)return toast('Chưa có câu hỏi phù hợp');GM={qs:l,i:0,lives:3,score:0,streak:0,ok:0,tot:0,target:+($('#gtg')||{}).value||500,lid:d.l,ph:'ask',rg:[],wg:[],gp};gdraw()};
+ACT.gplay=async d=>{const qs=(await DB.list('questions')),gp=await gpGet();let l=d.l==='WRONG'?qs.filter(q=>q.courseId===S.gc&&(gp.wrong||[]).includes(q.id)):qs.filter(q=>q.lessonId===d.l);l=shuffle(l.filter(q=>q.part!=2));{const lo=d.l==='WRONG'?null:(await DB.list('lessons')).find(x=>x.id===d.l),co=await DB.get('courses',S.gc);if((lo||co||{}).shufo)l=l.map(shO)}if(!l.length)return toast('Chưa có câu hỏi phù hợp');GM={qs:l,i:0,lives:3,score:0,streak:0,ok:0,tot:0,target:+($('#gtg')||{}).value||500,lid:d.l,ph:'ask',rg:[],wg:[],gp};gdraw()};
 function gdraw(){const g=GM;if(!g)return;const q=g.qs[g.i],mult=g.streak>=5?2:g.streak>=3?1.5:1,bar=`<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span class="gh">${'❤️'.repeat(g.lives)}${'🖤'.repeat(3-g.lives)}</span><b>⭐ ${g.score}/${g.target}</b><span class="mu sm">Chuỗi ${g.streak} · ×${mult} · Câu ${g.i+1}/${g.qs.length}</span></div>`;
   if(g.end){const pct=g.tot?Math.round(g.ok/g.tot*100):0,m=g.ma||0;$('#main').innerHTML=`<div class="card" style="text-align:center"><h1>${g.win?'Hoàn thành thử thách!':'Hết tim rồi!'}</h1><div style="font-size:54px">${m?MI_[m]:'🧭'}</div><p>Đúng ${g.ok}/${g.tot} câu (${pct}%) · ${g.score} điểm</p><p class="mu">${m?'Hoàn thành toàn bộ hành trình! Huy chương '+['','đồng','bạc','vàng'][m]+' (đúng '+g.pa+'% tổng thể) đã vào Tủ huy hiệu.':'Huy chương được trao khi hoàn thành mọi chặng, tính theo tỷ lệ đúng của cả hành trình (trên 50%).'}${g.win&&g.lid!=='WRONG'?' Thử thách tiếp theo đã mở khóa.':''}${g.wg.length?' '+g.wg.length+' câu sai đã được lưu để ôn lại.':''}</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" data-act="gplay" data-l="${g.lid}">Chơi lại</button><button class="btn o" data-act="go" data-v="game">Về danh sách thử thách</button></div></div>`;return}
   const q_=fx(q.text),fb=g.ph==='fb';
@@ -1513,6 +1661,230 @@ VIEWS.set=function(){const r=_set.apply(this,arguments);
 FORM.aiurl=async(f,d)=>{const url=(d.url||'').trim();if(url&&!/^https:\/\//.test(url))return toast('Địa chỉ phải bắt đầu bằng https://');AICFG={url};await DB.put('settings','ai',{url});toast(url?'Đã lưu địa chỉ AI':'Đã tắt AI')};
 ACT.aitest=async()=>{const u=($('[data-f=aiurl] [name=url]')||{}).value||aiUrl();if(!u)return toast('Chưa có địa chỉ');const old=AICFG;AICFG={url:u};const r=await kxAI({kind:'flash',title:'Thử nghiệm',gaps:[{l:'Chương 1',t:'Câu hỏi thử nghiệm',e:''}]},[{title:'Chương 1',ok:2,tot:5}],40);AICFG=old;toast(r?'Kết nối AI thành công ✓':'Không kết nối được AI (kiểm tra địa chỉ, CORS và API key)')};
 
+
+/* --- Bảo mật tài khoản: chuyển mã băm, Rules nghiêm ngặt (admin) --- */
+const RULES_STRICT=`rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    function linked()   { return verified() && exists(/databases/$(database)/documents/authMap/$(request.auth.uid)); }
+    function me()       { return get(/databases/$(database)/documents/authMap/$(request.auth.uid)).data.legacyId; }
+    function roleOf()   { return get(/databases/$(database)/documents/users/$(me())).data.role; }
+    function isAdmin()  { return linked() && roleOf() == 'admin'; }
+    function isStaff()  { return linked() && (roleOf() == 'admin' || roleOf() == 'sub'); }
+    function codeDoc(c) { return get(/databases/$(database)/documents/codes/$(c)).data; }
+    function enrolledIn(c) { return exists(/databases/$(database)/documents/enroll/$(me() + '_' + c)); }
+    function slotOk(o, n, k) { return !(k in o) || (k in n && n[k].did == o[k].did); }
+    function redeemOk(eid) {
+      let d = request.resource.data;
+      return linked() && d.user == me() && eid == me() + '_' + d.courseId
+        && d.keys().hasOnly(['id','user','courseId','at','code'])
+        && exists(/databases/$(database)/documents/codes/$(d.code))
+        && codeDoc(d.code).usedBy == ''
+        && codeDoc(d.code).courseId == d.courseId
+        && (codeDoc(d.code).bound == '' || codeDoc(d.code).bound == me())
+        && getAfter(/databases/$(database)/documents/codes/$(d.code)).data.usedBy == me();
+    }
+
+    // ---- Danh tính ----
+    match /users/{id} {
+      allow read: if linked();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (linked() && id == me()
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tier','mustChange']));
+    }
+    match /userSecrets/{id} {
+      allow read: if false;
+      allow write: if isAdmin();
+    }
+    match /claims/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id','legacyId','proof','email','at'])
+        && exists(/databases/$(database)/documents/userSecrets/$(request.resource.data.legacyId))
+        && request.resource.data.proof == get(/databases/$(database)/documents/userSecrets/$(request.resource.data.legacyId)).data.hash;
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+    }
+    match /legacyLink/{lid} {
+      allow create: if verified() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['id','uid','at'])
+        && exists(/databases/$(database)/documents/claims/$(request.auth.uid))
+        && get(/databases/$(database)/documents/claims/$(request.auth.uid)).data.legacyId == lid;
+      allow read: if isStaff() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+    match /gmailIndex/{g} {
+      allow create: if verified() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['id','uid','legacyId','at'])
+        && request.resource.data.legacyId == get(/databases/$(database)/documents/claims/$(request.auth.uid)).data.legacyId;
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    match /authMap/{uid} {
+      allow create: if verified() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id','legacyId','email','at'])
+        && get(/databases/$(database)/documents/claims/$(uid)).data.legacyId == request.resource.data.legacyId
+        && request.resource.data.email == request.auth.token.email
+        && getAfter(/databases/$(database)/documents/legacyLink/$(request.resource.data.legacyId)).data.uid == uid;
+      allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---- Nội dung ----
+    match /courses/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /lessons/{id} {
+      allow read: if isStaff() || (linked() && enrolledIn(resource.data.courseId));
+      allow write: if isAdmin();
+    }
+    match /questions/{id} {
+      allow read: if isStaff() || (linked() && enrolledIn(resource.data.courseId));
+      allow write: if isAdmin();
+    }
+    match /sheets/{id} {
+      allow read: if isStaff() || (linked() && enrolledIn(resource.data.courseId));
+      allow write: if isAdmin();
+    }
+    match /docs/{id} {
+      allow read: if isStaff() || (linked() && (resource.data.courseId == '' || enrolledIn(resource.data.courseId)));
+      allow write: if isAdmin();
+    }
+    match /pdfs/{id} {
+      allow get: if linked();
+      allow list, write: if isAdmin();
+    }
+    match /docfiles/{id} {
+      allow get: if linked();
+      allow list, write: if isAdmin();
+    }
+    match /settings/{id} {
+      allow get: if id in ['site','landing','ai']
+        || (linked() && !(id.matches('gp_.*') || id.matches('mseen_.*')))
+        || (linked() && (id == 'gp_' + me() || id == 'mseen_' + me()));
+      allow list: if isAdmin();
+      allow write: if isAdmin() || (linked() && (id == 'gp_' + me() || id == 'mseen_' + me()));
+    }
+    match /notices/{id} {
+      allow read: if linked();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    // ---- Học tập ----
+    match /attempts/{id} {
+      allow read: if linked();
+      allow create: if linked() && request.resource.data.user == me();
+      allow update: if isAdmin() || (linked() && resource.data.user == me() && request.resource.data.user == me());
+      allow delete: if isAdmin();
+    }
+    match /medals/{id} {
+      allow read: if linked();
+      allow create: if linked() && request.resource.data.user == me();
+      allow update: if linked() && resource.data.user == me() && request.resource.data.user == me();
+      allow delete: if isAdmin();
+    }
+    match /enroll/{eid} {
+      allow get: if linked() && (resource == null || resource.data.user == me() || isStaff());
+      allow list: if isStaff() || (linked() && resource.data.user == me());
+      allow create: if isAdmin();
+      allow create: if redeemOk(eid);
+      allow update, delete: if isAdmin();
+    }
+    match /codes/{id} {
+      allow get: if linked();
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (linked() && resource.data.usedBy == ''
+        && request.resource.data.usedBy == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt']));
+    }
+    match /orders/{id} {
+      allow create: if linked() && request.resource.data.user == me();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---- Phiên, thiết bị, nhật ký ----
+    match /sessions/{k} {
+      allow get: if linked() && (resource == null || resource.data.user == me() || isStaff());
+      allow create, update: if linked() && request.resource.data.user == me()
+        && (k == me() || k == me() + '_pc' || k == me() + '_mb')
+        && (resource == null || resource.data.user == me());
+      allow delete: if isAdmin();
+    }
+    match /devices/{id} {
+      allow get: if linked() && (id == me() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if linked() && (id == me() || isAdmin());
+      allow update: if isAdmin() || (linked() && id == me()
+        && slotOk(resource.data, request.resource.data, 'pc')
+        && slotOk(resource.data, request.resource.data, 'mb'));
+      allow delete: if isAdmin();
+    }
+    match /logins/{id} {
+      allow create: if linked() && request.resource.data.user == me();
+      allow read: if isAdmin();
+    }
+
+    // ---- Chat ----
+    match /chats/{id} {
+      allow read: if isStaff() || (linked() && resource.data.user == me());
+      allow create, update: if isStaff() || (linked() && id == me() && request.resource.data.user == me());
+      allow delete: if isAdmin();
+    }
+    match /chatmsgs/{id} {
+      allow read: if isStaff() || (linked() && resource.data.thread == me());
+      allow create: if isStaff() || (linked() && request.resource.data.thread == me() && request.resource.data.from == 'u');
+      allow delete: if isAdmin();
+    }
+  }
+}
+`;
+const _set3=VIEWS.set;
+VIEWS.set=function(){const r=_set3.apply(this,arguments);
+  if(S.user&&S.user.role==='admin'&&DB.app&&$('#main'))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><h3>Bảo mật tài khoản (Firebase Authentication)</h3><p class="mu sm">Dùng khi nâng cấp bảo mật. Thứ tự: (1) mọi quản trị/phó quản trị liên kết Gmail, (2) bấm Kiểm tra, (3) Chuyển mã băm, (4) thử Rules nghiêm ngặt trong Rules Playground rồi mới Publish.</p><div id="secout" class="sm mono" style="white-space:pre-wrap;margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" data-act="secdiag">Chẩn đoán đăng nhập</button><button class="btn o" data-act="secself">Tự kiểm tra Rules</button><button class="btn o" data-act="sec3scan">Kiểm tra dữ liệu bước 3</button><button class="btn o" data-act="sec3fix">Sửa dữ liệu bước 3</button><button class="btn o" data-act="secscan">Kiểm tra trạng thái</button><button class="btn" data-act="secmig">Chuyển mã băm sang khu bảo mật</button><button class="btn o" data-act="secrules">Sao chép Rules nghiêm ngặt</button></div></div>`);
+  return r};
+ACT.secrules=()=>{(navigator.clipboard?navigator.clipboard.writeText(RULES_STRICT):Promise.reject()).then(()=>toast('Đã sao chép Rules nghiêm ngặt'),()=>prompt('Sao chép Rules:',RULES_STRICT))};
+ACT.secdiag=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang chẩn đoán…';const L=[];
+  try{const{auth}=await fbAuth(),u=auth.currentUser;
+    if(!u)L.push('Firebase Auth: CHƯA đăng nhập (đang dùng phiên cũ, hãy đăng xuất rồi đăng nhập bằng Gmail)');
+    else{const t=await u.getIdTokenResult(true);L.push('Firebase Auth: '+u.email+' | uid='+u.uid+' | email_verified trong token='+t.claims.email_verified);
+      try{const mp=await DB.get('authMap',u.uid);L.push('authMap/'+u.uid+': '+(mp?'CÓ, legacyId='+mp.legacyId:'KHÔNG CÓ (id tài liệu phải đúng bằng uid ở trên)'))}catch(e){L.push('authMap: lỗi '+(e.code||e.message))}}
+  }catch(e){L.push('Auth lỗi: '+(e.code||e.message))}
+  for(const c of ['diagAuth','diagLinked','diagAdmin']){try{await DB.get(c,'x');L.push(c+': ĐƯỢC PHÉP')}catch(e){L.push(c+': BỊ TỪ CHỐI ('+(e.code||e.message)+')')}}
+  o.textContent=L.join('\n')};
+ACT.secself=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang kiểm tra Rules…';
+  try{const{R,bad}=await selfTests();o.textContent=(bad?'CÓ '+bad+' MỤC LỖI. Hãy quay về Rules chuyển tiếp và gửi kết quả này cho người hỗ trợ.':'TẤT CẢ ĐẠT')+'\n'+R.join('\n')}catch(e){o.textContent='Không chạy được: '+(e.code||e.message)}};
+ACT.selfst=async()=>{try{const{R,bad}=await selfTests();alert((bad?'CÓ '+bad+' MỤC LỖI':'TẤT CẢ ĐẠT')+'\n\n'+R.join('\n'))}catch(e){alert('Không chạy được: '+(e.code||e.message))}};
+ACT.sec3scan=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang kiểm tra dữ liệu…';
+  try{const[ls,qs,sh,dc,cs]=await Promise.all(['lessons','questions','sheets','docs','courses'].map(c=>DB.list(c))),ids=new Set(cs.map(c=>c.id)),bd=a=>a.filter(x=>!x.courseId||!ids.has(x.courseId)).length;
+    o.textContent=`Bài học không gắn khóa hợp lệ: ${bd(ls)}/${ls.length}\nCâu hỏi không gắn khóa hợp lệ: ${bd(qs)}/${qs.length}\nĐề không gắn khóa hợp lệ: ${bd(sh)}/${sh.length}\nTài liệu thiếu trường courseId: ${dc.filter(d=>d.courseId===undefined).length}/${dc.length}\nMục "không gắn khóa hợp lệ" sẽ KHÔNG hiện với học viên sau khi áp Rules bước 3.`}
+  catch(e){o.textContent='Không kiểm tra được: '+(e.code||e.message)}};
+ACT.sec3fix=async()=>{const o=$('#secout');if(!o||S.user.role!=='admin')return;
+  try{const dc=(await DB.list('docs')).filter(d=>d.courseId===undefined);for(const d of dc)await DB.put('docs',d.id,{...d,courseId:''});o.textContent='Đã bổ sung courseId rỗng cho '+dc.length+' tài liệu.'}
+  catch(e){o.textContent='Lỗi: '+(e.code||e.message)}};
+ACT.secscan=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang kiểm tra…';
+  try{const[us,mp]=await Promise.all([DB.list('users'),DB.list('authMap')]);
+    const by=new Map(mp.map(x=>[x.legacyId,x])),st=us.filter(u=>!isStaff(u)),sf=us.filter(isStaff),unl=sf.filter(u=>!by.has(u.id)).map(u=>u.id),nh=us.filter(u=>u.hash).length;
+    let ll='?',gi='?';try{ll=(await DB.list('legacyLink')).length;gi=(await DB.list('gmailIndex')).length}catch(e){}
+    o.textContent=`Học viên đã liên kết Gmail: ${st.filter(u=>by.has(u.id)).length}/${st.length}\nQuản trị/phó quản trị đã liên kết: ${sf.length-unl.length}/${sf.length}${unl.length?'  ⚠ CHƯA LIÊN KẾT: '+unl.join(', '):''}\nHồ sơ còn mã băm công khai: ${nh}\nKhóa liên kết legacyLink/gmailIndex: ${ll}/${gi} (sau khi chuyển phải bằng số tài khoản đã liên kết: ${mp.length})`}
+  catch(e){o.textContent='Không kiểm tra được: '+(e.code||e.message)}};
+ACT.secmig=async()=>{if(S.user.role!=='admin')return;
+  if(!confirm('Chuyển mã băm mật khẩu sang khu bảo mật và gỡ khỏi hồ sơ công khai?\nMật khẩu không bị mất. Nên làm khi ít học viên đang dùng.'))return;
+  const o=$('#secout');o.textContent='Đang chuyển…';
+  try{const[us,mp]=await Promise.all([DB.list('users'),DB.list('authMap')]);let n=0,k=0;
+    for(const u of us){const c={...u};let dirty=false;
+      if(u.hash){await DB.put('userSecrets',u.id,{hash:u.hash});n++}
+      for(const f of ['hash','gmail','gmailNorm','authUid','gmailAt'])if(f in c){delete c[f];dirty=true}
+      if(dirty)await DB.put('users',u.id,c)}
+    for(const a of mp){const nm=gmNorm(a.email),t=a.at||Date.now();await DB.put('legacyLink',a.legacyId,{uid:a.id,at:t});if(nm)await DB.put('gmailIndex',nm,{uid:a.id,legacyId:a.legacyId,at:t});k++}
+    o.textContent=`Xong. Đã chuyển ${n} mã băm sang userSecrets và tạo ${k} khóa liên kết.`;toast('Đã chuyển mã băm')}
+  catch(e){o.textContent='Lỗi giữa chừng: '+(e.code||e.message)+'. Có thể chạy lại an toàn.'}};
 /* ---------- 3. Chat trực tiếp học viên ↔ quản trị viên ---------- */
 let CH={m:[],ix:[],all:[],t:null,open:false,off:[],first:true,lt:0};
 const chTm=at=>{const d=new Date(at),n=new Date(),t=d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===n.toDateString()?t:d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'})+' '+t};
@@ -1529,7 +1901,7 @@ function kxChatInit(){
   const d=document.getElementById('fab');if(!d)return;const U=S.user.id;
   d.insertAdjacentHTML('beforeend','<button class="fabbtn fc" data-act="chtoggle" title="Chat trực tiếp với quản trị viên" aria-label="Chat trực tiếp với quản trị viên"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg><i class="cbd" id="cbd" hidden></i></button><div id="kxchat" hidden></div>');
   CH.off.forEach(f=>{try{f()}catch(e){}});CH.first=true;CH.m=[];
-  CH.off=[DB.watch('chatmsgs',l=>{
+  CH.off=[DB.watchWhere('chatmsgs','thread',U,l=>{
     const mine=l.filter(m=>m.thread===U).sort((a,b)=>a.at-b.at),fresh=CH.first?[]:mine.filter(m=>m.from==='a'&&!CH.m.some(x=>x.id===m.id));
     CH.m=mine;CH.first=false;
     if(CH.open){const la=mine.filter(m=>m.from==='a').pop();if(la&&la.at>chSeen('u',U))localStorage.setItem(chSeenK('u',U),la.at);chStuMsgs()}
@@ -1600,8 +1972,8 @@ result=function(A,fresh){
     let opts='';
     if(q.part==1)opts=q.opts.map((o,j)=>{const right=j===q.ans,mine=a===j;return`<div class="rv-o ${right?'ok':mine?'bad':''}"><b>${'ABCD'[j]}.</b><span>${esc(o)}</span><span class="rv-t">${right&&mine?'✓ Bạn chọn đúng':right?'✓ Đáp án đúng':mine?'✗ Bạn chọn':''}</span></div>`}).join('');
     else if(q.part==2)opts=q.opts.map((o,j)=>{const mine=a&&a[j],ok=mine===q.ans[j];return`<div class="rv-o ${ok?'ok':mine==null?'':'bad'}"><b>${'abcd'[j]})</b><span>${esc(o)}</span><span class="rv-t">Bạn: ${tf(mine)} · Đáp án: ${tf(q.ans[j])} ${ok?'✓':mine==null?'':'✗'}</span></div>`}).join('');
-    else if(q.cloze)opts=czBox(q,a,'r',true);else opts=`<div class="rv-o ${k==='ok'?'ok':k==='skip'?'':'bad'}"><b>Bạn trả lời</b><span>${esc(fa(q,a))}</span><span class="rv-t">${k==='ok'?'✓':k==='skip'?'':'✗'}</span></div>${k==='ok'?'':`<div class="rv-o ok"><b>Đáp án</b><span>${esc(fc(q))}</span><span class="rv-t">✓</span></div>`}`;
-    return`<div class="card rv-q s-${k}" id="rq${i}"><div class="rv-h"><span class="mu sm">Câu ${i+1}, ${PNq(q)}</span><span class="rv-pill">${rvIco[k]} ${rvLbl[k]}</span></div>${q.cloze?'':`<div class="qt" style="font-size:15px">${fx(q.text)}</div>`}${qimg(q)}${opts}${q.exp?`<div class="rv-ex">💡 ${fx(q.exp)}</div>`:''}</div>`}).join('');
+    else opts=`<div class="rv-o ${k==='ok'?'ok':k==='skip'?'':'bad'}"><b>Bạn trả lời</b><span>${esc(fa(q,a))}</span><span class="rv-t">${k==='ok'?'✓':k==='skip'?'':'✗'}</span></div>${k==='ok'?'':`<div class="rv-o ok"><b>Đáp án</b><span>${esc(fc(q))}</span><span class="rv-t">✓</span></div>`}`;
+    return`<div class="card rv-q s-${k}" id="rq${i}"><div class="rv-h"><span class="mu sm">Câu ${i+1}, ${PNq(q)}</span><span class="rv-pill">${rvIco[k]} ${rvLbl[k]}</span></div><div class="qt" style="font-size:15px">${fx(q.text)}</div>${qimg(q)}${opts}${q.exp?`<div class="rv-ex">💡 ${fx(q.exp)}</div>`:''}</div>`}).join('');
   $('#main').innerHTML=`<h1>Kết quả: ${esc(A.courseName)}</h1><div class="card"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div class="mono" style="font-size:38px;color:var(--g)">${A.score}/10</div><span class="mu">Đã trả lời ${A.answered}/${A.qs.length} câu</span><button class="btn o sm" data-act="go" data-v="${back}">${fresh&&S.user.role!=='admin'?'Quay lại bài ôn tập':'Quay lại'}</button></div>${rvChips(c)}
 <div class="rv-nav" role="navigation" aria-label="Danh sách câu">${st.map((x,i)=>`<a class="rv-n s-${x.k}" data-act="rvgo" data-i="${i}" title="Câu ${i+1}: ${rvLbl[x.k]}">${i+1}</a>`).join('')}</div>
 ${c.bad+c.part+c.skip?`<div class="rv-bar"><button class="btn o sm" data-act="rvf" id="rvfb">Chỉ hiện câu chưa đúng (${c.bad+c.part+c.skip})</button></div>`:''}</div><div id="rvl">${body}</div>`;
@@ -1786,7 +2158,7 @@ const LAND_DEF={k:'GÓI HỌC / ÔN TẬP',h1:'Học có kế hoạch.',h2:'Chi 
  {name:'Học thử',sub:'Thử cách học, tìm nhịp của bạn',price:'0đ',unit:'không cần thanh toán',badge:'Bắt đầu miễn phí',m1:'Khám phá miễn phí',m2:'Free',desc:'Học thử trước. Chọn gói trả phí khi bạn muốn ôn sâu hơn.',pick:0,days:0,items:['Hướng dẫn kiến thức theo chương','20 câu luyện mỗi ngày','1 đề thi thử mỗi tuần'],note:'Lưu kết quả và số câu sai trên tài khoản.',cta:'Bắt đầu miễn phí',foot:'Nâng cấp khi bạn sẵn sàng'},
  {name:'Một môn',sub:'Cho một mục tiêu rõ ràng',price:'7.000đ',unit:'thanh toán một lần',badge:'Chọn môn bạn cần',m1:'1 môn tự chọn',m2:'30 ngày',desc:'Tập trung đúng môn bạn cần ôn trong 30 ngày.',pick:1,days:30,items:FEAT3,note:'30 ngày tính từ lúc kích hoạt.',cta:'Chọn môn của mình',foot:'Không tự động gia hạn'},
  {name:'Combo học kỳ',sub:'Đủ cho nhóm môn bạn đang học',price:'19.000đ',unit:'thanh toán một lần',badge:'Chỉ 4.750đ/môn',m1:'4 môn tự chọn',m2:'30 ngày',desc:'Chọn 4 môn đúng lịch học của bạn. Đầy đủ tính năng, dùng chung 30 ngày.',pick:4,days:30,feat:1,items:FEAT3,note:'Tiết kiệm 9.000đ so với mua lẻ 4 môn cùng thời hạn.',cta:'Chọn 4 môn của mình',foot:'Không tự động gia hạn'}]};
-async function landing(){let o={};try{o=(await DB.list('settings')).find(x=>x.id==='landing')||{}}catch(e){}const b=JSON.parse(JSON.stringify(LAND_DEF));return{...b,...o,plans:(o.plans&&o.plans.length?o.plans:b.plans).map(p=>({items:[],...p}))}}
+async function landing(){let o={};try{o=(await DB.get('settings','landing'))||{}}catch(e){}const b=JSON.parse(JSON.stringify(LAND_DEF));return{...b,...o,plans:(o.plans&&o.plans.length?o.plans:b.plans).map(p=>({items:[],...p}))}}
 
 /* --- Giao diện trang gói (dùng chung cho học viên và bản xem trước) --- */
 const LB=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
@@ -1854,6 +2226,7 @@ VIEWS.orders=async()=>{const[os,cs]=await Promise.all([DB.list('orders'),DB.list
   $('#main').innerHTML=`<h1>Đơn đăng ký</h1><div class="card"><table><tr><th>Thời gian</th><th>Học viên</th><th>Gói</th><th>Môn chọn</th><th>Ghi chú</th><th>Trạng thái</th><th></th></tr>${[...os].sort((a,b)=>b.at-a.at).map(o=>`<tr><td class="sm">${new Date(o.at).toLocaleString('vi-VN')}</td><td><b>${esc(o.name)}</b><div class="mu sm mono">${esc(o.user)} · ${esc(o.phone)}</div></td><td>${esc(o.plan)}<div class="mu sm">${esc(o.price)}</div></td><td class="sm">${(o.courses||[]).map(nm).join(', ')||'–'}</td><td class="sm">${esc(o.note||'')}</td><td><select onchange="ACT.ostat('${o.id}',this.value)" style="width:auto">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${o.status===k?'selected':''}>${v}</option>`).join('')}</select></td><td style="white-space:nowrap"><button class="btn sm" data-act="oact" data-i="${o.id}" ${o.status==='done'||!(o.courses||[]).length?'disabled':''}>Kích hoạt</button> <button class="btn r sm" data-act="del" data-c="orders" data-i="${o.id}">Xóa</button></td></tr>`).join('')||'<tr><td colspan="7" class="mu">Chưa có đơn đăng ký nào.</td></tr>'}</table></div>`};
 ACT.ostat=async(id,v)=>{const o=(await DB.list('orders')).find(x=>x.id===id);if(o){await DB.put('orders',id,{...o,status:v});toast('Đã cập nhật trạng thái')}};
 ACT.oact=async d=>{const o=(await DB.list('orders')).find(x=>x.id===d.i);if(!o||!confirm('Kích hoạt '+(o.courses||[]).length+' bài ôn cho '+o.name+'?'))return;for(const c of o.courses||[])await DB.put('enroll',o.user+'_'+c,{user:o.user,courseId:c,at:Date.now()});await DB.put('orders',o.id,{...o,status:'done'});toast('Đã kích hoạt bài ôn cho học viên');go('orders')};
+setInterval(()=>{if(S&&S.user&&location.hash==='#kxtest'&&!window._kxt){window._kxt=1;ACT.selfst()}},1500);
 boot();
 </script>
 </body>
