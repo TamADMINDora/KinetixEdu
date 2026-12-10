@@ -474,12 +474,12 @@ tr.rv-row.s-bad td{background:rgba(239,68,68,.14);font-weight:700}
 .pp .lead{font-size:16px;line-height:1.9;color:var(--pm);max-width:560px;margin:0 0 20px}.pp .lead b{color:var(--pt)}
 .pp .chk{display:flex;gap:22px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}.pp .chk span:before{content:'✓';color:var(--pv);margin-right:8px}
 .pp .zl{font-size:14px;color:var(--pm);text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font:inherit;text-decoration:underline}
-.pp .fc{background:linear-gradient(145deg,#2d2552,#1b1a3a 60%,#161833);border:1px solid #473f7d;border-radius:28px;padding:30px;box-shadow:0 30px 70px rgba(70,40,160,.28);transform:perspective(1400px) rotateY(-4deg) rotateX(2deg) rotate(1deg);position:relative}
-.pp .fc .t1{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:1.6px;font-weight:800}
+.pp .pfc{background:linear-gradient(145deg,#2d2552,#1b1a3a 60%,#161833);border:1px solid #473f7d;border-radius:28px;padding:30px;box-shadow:0 30px 70px rgba(70,40,160,.28);transform:perspective(1400px) rotateY(-4deg) rotateX(2deg) rotate(1deg);position:relative}
+.pp .pfc .pt1{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:1.6px;font-weight:800}
 .pp .pill{font-size:12px;letter-spacing:0;font-weight:700;border:1px solid #5a5190;background:#2a2551;color:#f3d98f;border-radius:99px;padding:6px 12px}
-.pp .fc .sb{margin:20px 0 0;font-size:16px}.pp .fc .pr{font-size:clamp(44px,6vw,66px);font-weight:800;letter-spacing:-2px;line-height:1.1;margin:8px 0 4px}
-.pp .fc .pe{font-size:14px;color:var(--pm)}
-.pp .fc .st{display:flex;gap:26px;border-top:1px dashed #4a4380;margin-top:22px;padding-top:18px;font-size:14px;color:var(--pm);align-items:baseline}.pp .fc .st b{font-size:20px;color:var(--pt);margin-right:6px}
+.pp .pfc .sb{margin:20px 0 0;font-size:16px}.pp .pfc .pr{font-size:clamp(44px,6vw,66px);font-weight:800;letter-spacing:-2px;line-height:1.1;margin:8px 0 4px}
+.pp .pfc .pe{font-size:14px;color:var(--pm)}
+.pp .pfc .pst{display:flex;gap:26px;border-top:1px dashed #4a4380;margin-top:22px;padding-top:18px;font-size:14px;color:var(--pm);align-items:baseline}.pp .pfc .pst b{font-size:20px;color:var(--pt);margin-right:6px}
 .pp .sh{display:flex;gap:10px;margin:16px 0 20px}.pp .sh svg{width:40px;height:40px}
 .pp .bt{display:block;width:100%;text-align:center;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;background:#e9dcff;color:#2a2060;transition:transform .15s,filter .15s}.pp .bt:hover{transform:translateY(-1px);filter:brightness(1.05)}
 .pp .bt.dk{background:#161c33;color:var(--pt);border:1px solid var(--pl)}.pp .bt.dk:hover{border-color:var(--pv)}
@@ -504,8 +504,8 @@ tr.rv-row.s-bad td{background:rgba(239,68,68,.14);font-weight:700}
 .ppc{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;margin-bottom:8px;cursor:pointer;font-weight:600}
 .ppc input{width:auto}.ppc.on{border-color:var(--g);background:color-mix(in srgb,var(--g) 10%,transparent)}
 .ppe label{margin-top:8px}.ppe .pk{border:1px solid var(--ln);border-radius:14px;padding:14px;margin-bottom:12px;background:var(--surface-soft)}
-@media(max-width:900px){.pp .ph{grid-template-columns:1fr}.pp .fc{transform:none}}
-@media(prefers-reduced-motion:reduce){.pp .fc{transform:none}}
+@media(max-width:900px){.pp .ph{grid-template-columns:1fr}.pp .pfc{transform:none}}
+@media(prefers-reduced-motion:reduce){.pp .pfc{transform:none}}
 .pp .hl .ct .bg{border:1px solid #7a6bb8;background:#2a2551;color:#f3d98f;border-radius:99px;padding:5px 12px}
 .pp .zl:hover{color:var(--pt)}
 
@@ -527,7 +527,7 @@ tr.rv-row.s-bad td{background:rgba(239,68,68,.14);font-weight:700}
 .pp .pcd{--c1:#2f2766;--c2:#151a2f;--ang:160deg;--gl:rgba(150,120,240,.34);--gl2:rgba(150,120,240,.18);background:linear-gradient(var(--ang),var(--c1),var(--c2));border:1px solid color-mix(in srgb,var(--c1) 55%,rgba(255,255,255,.4));box-shadow:0 0 26px -6px var(--gl),0 14px 44px -18px var(--gl2);transition:box-shadow .25s,transform .25s}
 .pp .pcd:hover{box-shadow:0 0 36px -4px var(--gl),0 18px 52px -16px var(--gl2);transform:translateY(-2px)}
 .pp .pcd.hl{background:linear-gradient(var(--ang),var(--c1),var(--c2));border-color:color-mix(in srgb,var(--c1) 45%,rgba(255,255,255,.55));box-shadow:0 0 36px -4px var(--gl),0 20px 58px -16px var(--gl2)}
-.pp .fc{--c1:#5b44c8;--c2:#1d1946;--ang:165deg;--gl:rgba(150,120,240,.55);--gl2:rgba(150,120,240,.3);background:linear-gradient(var(--ang),var(--c1),var(--c2));border:1px solid color-mix(in srgb,var(--c1) 50%,rgba(255,255,255,.5));box-shadow:0 0 48px -6px var(--gl),0 30px 70px -20px var(--gl2)}
+.pp .pfc{--c1:#5b44c8;--c2:#1d1946;--ang:165deg;--gl:rgba(150,120,240,.55);--gl2:rgba(150,120,240,.3);background:linear-gradient(var(--ang),var(--c1),var(--c2));border:1px solid color-mix(in srgb,var(--c1) 50%,rgba(255,255,255,.5));box-shadow:0 0 48px -6px var(--gl),0 30px 70px -20px var(--gl2)}
 .pp .ic{background:rgba(255,255,255,.08);box-shadow:0 0 12px -3px var(--gl)}
 .pp .nb{background:rgba(0,0,0,.24)}
 .pp .bt{background:color-mix(in srgb,var(--c1,#7c5cf0) 22%,#fff);color:color-mix(in srgb,var(--c2,#1d1946) 75%,#000);box-shadow:0 0 20px -4px var(--gl,rgba(150,120,240,.5))}
@@ -541,11 +541,21 @@ tr.rv-row.s-bad td{background:rgba(239,68,68,.14);font-weight:700}
 .gsel .gprev{width:92px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
 .gsel .gsw{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .gsel .swb{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.55);cursor:pointer;padding:0;transition:transform .15s}.gsel .swb:hover{transform:scale(1.12)}
-.pub-nav{display:flex;gap:4px;flex-wrap:wrap;margin:0 auto 0 28px}
-.pub-tab{background:none;border:0;padding:8px 14px;border-radius:99px;font:inherit;font-weight:650;font-size:14px;color:var(--mu);cursor:pointer;white-space:nowrap}
-.pub-tab:hover,.pub-tab.on{color:var(--tx);background:color-mix(in srgb,var(--g) 14%,transparent)}
-.pub-tab.on{box-shadow:inset 0 -2px 0 var(--g)}
-@media(max-width:760px){.public-top{height:auto!important;min-height:66px;flex-wrap:wrap;gap:6px 12px;padding:10px 0}.pub-nav{order:3;width:100%;margin:0;overflow-x:auto;flex-wrap:nowrap;padding-bottom:6px}}
+.login-page .public-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;height:auto;min-height:78px;padding:12px 0;max-width:1200px;width:100%;margin:0 auto}
+.login-page .public-top .brand{justify-self:start}
+.login-page .public-actions{justify-self:end;gap:10px}
+.login-page .pub-nav{display:flex;flex-direction:row;flex-wrap:nowrap;flex:none;gap:4px;margin:0;padding:5px;justify-self:center;border:1px solid var(--ln);border-radius:999px;background:var(--surface-soft)}
+.pub-tab{background:none;border:0;padding:8px 16px;border-radius:999px;font:inherit;font-weight:700;font-size:13.5px;color:var(--mu);cursor:pointer;white-space:nowrap;transition:background .16s,color .16s,box-shadow .16s}
+.pub-tab:hover{color:var(--tx);background:color-mix(in srgb,var(--g) 12%,transparent)}
+.pub-tab.on{background:var(--g);color:var(--bt,#fff);box-shadow:0 4px 16px -4px color-mix(in srgb,var(--g) 70%,transparent)}
+.pub-tab .pl{font-size:11px;margin-left:3px;opacity:.85}
+.pub-tab:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+@media(max-width:900px){
+ .login-page .public-top{grid-template-columns:1fr auto;gap:10px 12px;min-height:0;padding:12px 0 10px}
+ .login-page .pub-nav{grid-column:1/-1;grid-row:2;justify-self:stretch;overflow-x:auto;scrollbar-width:none;border-radius:16px}
+ .login-page .pub-nav::-webkit-scrollbar{display:none}
+ .pub-tab{flex:1 0 auto;text-align:center;padding:9px 14px}
+}
 </style>
 </head>
 <body>
@@ -636,7 +646,7 @@ async function boot(){
     shell();guard();return}}
   loginView(sessionStorage.getItem('edp_pcode')?'Đăng nhập để kích hoạt mã từ liên kết của bạn.':undefined);
 }
-async function showCase(){await loadLN();const cs=await DB.list('courses');if(!cs.length||!$('#sc'))return;$('#sc').innerHTML=`<div style="max-width:1100px;margin:30px auto 0;padding:0 16px 40px"><h2 style="margin:0 0 14px">Danh sách bài ôn đang mở</h2><div class="cg">${cs.map(c=>courseCard(c,'guest')).join('')}</div></div>`}
+async function showCase(){await loadLN();const cs=await DB.list('courses');if(!cs.length||!$('#sc'))return;$('#sc').innerHTML=`<div style="margin:30px 0 0;padding:0 0 40px"><h2 style="margin:0 0 14px">Danh sách bài ôn đang mở</h2><div class="cg">${cs.map(c=>courseCard(c,'guest')).join('')}</div></div>`}
 /* ===== Trang công khai: ai truy cập cũng xem được; đăng nhập mới học, xem bảng xếp hạng... ===== */
 const PUBT=[['home','Trang chủ'],['courses','Bài ôn'],['plans','Gói học'],['docs','Tài liệu',1],['rank','Bảng xếp hạng',1]];
 const PUB={tab:'home',first:false,msg:''};
@@ -703,7 +713,7 @@ async function loginView(msg,tab){
   document.body.innerHTML=`<div class="login-page">
     <header class="public-top">
       <div class="brand">${brand()}${badge()}</div>
-      ${PUB.first?'':`<nav class="pub-nav" aria-label="Các mục của trang">${PUBT.map(x=>`<button type="button" class="pub-tab" data-act="pubtab" data-t="${x[0]}">${x[1]}${x[2]?' 🔒':''}</button>`).join('')}</nav>`}
+      ${PUB.first?'':`<nav class="pub-nav" aria-label="Các mục của trang">${PUBT.map(x=>`<button type="button" class="pub-tab" data-act="pubtab" data-t="${x[0]}">${x[1]}${x[2]?' <span class="pl" aria-hidden="true">🔒</span>':''}</button>`).join('')}</nav>`}
       <div class="public-actions">${PUB.first?'':'<button class="btn sm" data-act="gologin" type="button">Đăng nhập</button>'}<button id="themeToggle" class="theme-toggle" data-act="theme" type="button">🌙 <span>Tối</span></button></div>
     </header>
     <div id="pubmain"></div>
@@ -1880,7 +1890,7 @@ const acStyle=L=>{const a1=hex6(L.ac1,'#c4b5fd'),a2=hex6(L.ac2,'#8b6cf6');return
 function LH(L,prev){
   const act=prev?'plnone':'plreg',ps=L.plans||[],fp=ps.find(p=>p.feat)||ps[ps.length-1];
   const card=(p,i)=>`<div class="pcd${p.feat?' hl':''}" style="${plStyle(p)}"><div class="ct"><span class="ic">${p.feat?L_SPARK:L_BOOK}</span>${p.badge?`<span class="bg">${esc(p.badge)}</span>`:''}</div><h3>${esc(p.name)}</h3><div class="sb2">${esc(p.sub)}</div><div class="pp1">${esc(p.price)}</div><div class="pu">${esc(p.unit)}</div>${p.m1||p.m2?`<div class="mr"><b>${esc(p.m1||'')}</b><span>${esc(p.m2||'')}</span></div>`:''}${p.desc?`<p class="ds">${esc(p.desc)}</p>`:''}<ul class="ft">${(p.items||[]).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${p.note?`<div class="nb">${esc(p.note)}</div>`:''}<button class="bt${p.feat?'':' dk'}" data-act="${act}" data-i="${i}" type="button">${esc(p.cta||'Đăng ký')}</button>${p.foot?`<div class="fo">${esc(p.foot)}</div>`:''}</div>`;
-  const hero=fp?`<div class="fc" style="${plStyle(fp)}"><div class="t1"><span>${esc((L.fl||fp.name).toUpperCase())}</span>${L.fb?`<span class="pill">✧ ${esc(L.fb)}</span>`:''}</div><p class="sb">${esc(fp.sub)}</p><div class="pr">${esc(fp.price)}</div><div class="pe">${esc(fp.unit)}</div>${fp.pick||fp.days?`<div class="st">${fp.pick?`<span><b>${fp.pick}</b>môn tự chọn</span>`:''}${fp.days?`<span><b>${fp.days}</b>ngày sử dụng</span>`:''}</div>`:''}<div class="sh">${LSH('#d9822b','#8a3b1a')}${LSH('#2aa198','#1f4f6b')}${LSH('#e0763a','#8a3b3b')}${LSH('#5fb46a','#2a6b5a')}</div><button class="bt" data-act="${act}" data-i="${ps.indexOf(fp)}" type="button">${esc(fp.cta||'Đăng ký')}</button>${fp.note?`<div class="nt">${esc(fp.note)}</div>`:''}</div>`:'';
+  const hero=fp?`<div class="pfc" style="${plStyle(fp)}"><div class="pt1"><span>${esc((L.fl||fp.name).toUpperCase())}</span>${L.fb?`<span class="pill">✧ ${esc(L.fb)}</span>`:''}</div><p class="sb">${esc(fp.sub)}</p><div class="pr">${esc(fp.price)}</div><div class="pe">${esc(fp.unit)}</div>${fp.pick||fp.days?`<div class="pst">${fp.pick?`<span><b>${fp.pick}</b>môn tự chọn</span>`:''}${fp.days?`<span><b>${fp.days}</b>ngày sử dụng</span>`:''}</div>`:''}<div class="sh">${LSH('#d9822b','#8a3b1a')}${LSH('#2aa198','#1f4f6b')}${LSH('#e0763a','#8a3b3b')}${LSH('#5fb46a','#2a6b5a')}</div><button class="bt" data-act="${act}" data-i="${ps.indexOf(fp)}" type="button">${esc(fp.cta||'Đăng ký')}</button>${fp.note?`<div class="nt">${esc(fp.note)}</div>`:''}</div>`:'';
   return`<div class="pp" style="${acStyle(L)}"><div class="ph"><div><div class="ey">${esc(L.k)}</div><h1>${esc(L.h1)}<span>${esc(L.h2)}</span></h1><p class="lead">${LB(L.intro)}</p><div class="chk">${[L.t1,L.t2].filter(Boolean).map(c=>`<span>${esc(c)}</span>`).join('')}</div>${SITE.zalo?`<button class="zl" data-act="${prev?'plnone':'zalo'}" type="button">Cần chọn gói? Nhắn Zalo ${esc(SITE.zalo)}</button>`:''}</div>${hero}</div><div class="sec"><div><div class="ey">${esc(L.se)}</div><h2>${esc(L.st)}</h2></div>${L.sn?`<div class="sn">${esc(L.sn)}</div>`:''}</div><div class="pg">${ps.map(card).join('')||'<p class="fn">Chưa có gói nào.</p>'}</div>${L.fn?`<p class="fn">${esc(L.fn)}</p>`:''}</div>`;
 }
 VIEWS.plans=async()=>{
