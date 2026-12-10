@@ -647,30 +647,46 @@ async function putClaim(us,em){
   for(let i=0;i<4;i++){try{await DB.put('claims',us.uid,doc);return true}catch(e){last=e;await new Promise(r=>setTimeout(r,500*(i+1)))}}
   throw{code:G.pre?'kx/rules':'kx/badpw',cause:last};
 }
+async function finishGoogle(m,auth,cred){
+  const isNew=!!(m.getAdditionalUserInfo(cred)||{}).isNewUser,us=cred.user,em=(us.email||'').toLowerCase(),nm=gmNorm(em);
+  const undo=async()=>{try{if(isNew)await us.delete();else await m.signOut(auth)}catch(_){try{await m.signOut(auth)}catch(__){}}};
+  if(!nm){await undo();return gateView('Chỉ chấp nhận tài khoản Gmail (@gmail.com). Hãy chọn đúng Gmail của bạn.')}
+  try{await m.linkWithCredential(us,m.EmailAuthProvider.credential(em,G.pw))}
+  catch(e){if(['auth/provider-already-linked','auth/credential-already-in-use','auth/email-already-in-use'].includes(e.code)){try{await m.updatePassword(us,G.pw)}catch(_){}}else{await undo();throw e}}
+  let gi=null;try{gi=await DB.get('gmailIndex',nm)}catch(e){}
+  if(gi&&gi.legacyId!==G.id){await undo();return gateView('Gmail này đã liên kết với một tài khoản khác. Hãy dùng Gmail của chính bạn.')}
+  try{await putClaim(us,em)}catch(e){await undo();
+    if(e.code==='kx/badpw'){G=null;const cc=e.cause&&e.cause.code?' ['+e.cause.code+']':'';loginView('Không xác nhận được tên đăng nhập và mật khẩu cũ.'+cc);return toast('Không xác nhận được tên đăng nhập và mật khẩu cũ. Hãy kiểm tra lại, hoặc báo quản trị viên nếu bạn chắc chắn nhập đúng.'+cc)}
+    return toast('Hệ thống chưa sẵn sàng cho bước này (Rules). Vui lòng báo quản trị viên.')}
+  G.cred=cred;G.em=em;G.nm=nm;
+  return ACT.gchk();
+}
+const gGoogleErr=e=>{const c=e&&e.code||'';return c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'Chưa nhận được kết quả từ Google. Hãy thử lại, hoặc dùng cách nhập Gmail và chờ email bên dưới.':c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'?'Trình duyệt đang chặn cửa sổ Google. Hãy mở web bằng Chrome hoặc Safari (không dùng trình duyệt trong Zalo/Facebook) rồi thử lại.':c==='auth/account-exists-with-different-credential'?'Gmail này đã liên kết bằng mật khẩu. Hãy đăng nhập bằng Gmail và mật khẩu.':c==='auth/operation-not-allowed'?'Quản trị viên chưa bật đăng nhập Google trong Firebase Authentication.':c==='auth/invalid-credential'?'Google chưa được cấu hình đúng (Client ID hoặc tên miền). Vui lòng báo quản trị viên.':gErr(e)};
 ACT.ggoogle=async()=>{
   if(!G)return gateView();
-  let m,auth,cred=null,isNew=false;
-  try{
-    ({m,auth}=await fbAuth());
-    const prov=new m.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
-    cred=await m.signInWithPopup(auth,prov);isNew=!!(m.getAdditionalUserInfo(cred)||{}).isNewUser;
-    const us=cred.user,em=(us.email||'').toLowerCase(),nm=gmNorm(em);
-    const undo=async()=>{try{if(isNew)await us.delete();else await m.signOut(auth)}catch(_){try{await m.signOut(auth)}catch(__){}}};
-    if(!nm){await undo();return gateView('Chỉ chấp nhận tài khoản Gmail (@gmail.com). Hãy chọn đúng Gmail của bạn.')}
-    try{await m.linkWithCredential(us,m.EmailAuthProvider.credential(em,G.pw))}
-    catch(e){if(['auth/provider-already-linked','auth/credential-already-in-use','auth/email-already-in-use'].includes(e.code)){try{await m.updatePassword(us,G.pw)}catch(_){}}else{await undo();throw e}}
-    let gi=null;try{gi=await DB.get('gmailIndex',nm)}catch(e){}
-    if(gi&&gi.legacyId!==G.id){await undo();return gateView('Gmail này đã liên kết với một tài khoản khác. Hãy dùng Gmail của chính bạn.')}
-    try{await putClaim(us,em)}catch(e){await undo();
-      if(e.code==='kx/badpw'){G=null;const cc=e.cause&&e.cause.code?' ['+e.cause.code+']':'';loginView('Không xác nhận được tên đăng nhập và mật khẩu cũ.'+cc);return toast('Không xác nhận được tên đăng nhập và mật khẩu cũ. Hãy kiểm tra lại, hoặc báo quản trị viên nếu bạn chắc chắn nhập đúng.'+cc)}
-      return toast('Hệ thống chưa sẵn sàng cho bước này (Rules). Vui lòng báo quản trị viên.')}
-    G.cred=cred;G.em=em;G.nm=nm;
-    return ACT.gchk();
-  }catch(e){
-    const c=e&&e.code||'';
-    toast(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'Bạn đã đóng cửa sổ Google. Hãy bấm lại để tiếp tục.':c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'?'Trình duyệt đang chặn cửa sổ Google. Hãy mở web bằng Chrome hoặc Safari (không dùng trình duyệt trong Zalo/Facebook) rồi thử lại.':c==='auth/account-exists-with-different-credential'?'Gmail này đã liên kết bằng mật khẩu. Hãy đăng nhập bằng Gmail và mật khẩu.':c==='auth/operation-not-allowed'?'Quản trị viên chưa bật đăng nhập Google trong Firebase Authentication.':gErr(e));
-  }
+  try{const{m,auth}=await fbAuth(),prov=new m.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
+    return await finishGoogle(m,auth,await m.signInWithPopup(auth,prov));
+  }catch(e){toast(gGoogleErr(e))}
 };
+async function gsiCred(resp){
+  if(!G||!resp||!resp.credential)return;
+  try{const{m,auth}=await fbAuth();return await finishGoogle(m,auth,await m.signInWithCredential(auth,m.GoogleAuthProvider.credential(resp.credential)))}
+  catch(e){toast(gGoogleErr(e))}
+}
+function loadGSI(){return new Promise((ok,no)=>{if(window.google&&google.accounts&&google.accounts.id)return ok();const x=document.createElement('script');x.src='https://accounts.google.com/gsi/client';x.async=true;x.onload=()=>ok();x.onerror=()=>no({code:'kx/gsi'});document.head.appendChild(x)})}
+async function gsiInit(){
+  try{const st=await DB.get('settings','site'),id=st&&st.gcid;if(!id)return;
+    await loadGSI();const el=document.getElementById('gbtn');if(!el)return;
+    google.accounts.id.initialize({client_id:id,callback:gsiCred,ux_mode:'popup',auto_select:false});
+    google.accounts.id.renderButton(el,{theme:'outline',size:'large',text:'continue_with',shape:'pill',width:300,locale:'vi'});
+    const fb=document.getElementById('gfb');if(fb)fb.style.display='none';
+  }catch(e){}
+}
+ACT.secgcid=async()=>{if(!S.user||S.user.role!=='admin')return;
+  const st=(await DB.get('settings','site'))||{};
+  const v=prompt('Dán "Web client ID" của Google (dạng ...apps.googleusercontent.com). Để trống để tắt:',st.gcid||'');if(v===null)return;
+  const id=v.trim();if(id&&!/^[0-9a-z\-]+\.apps\.googleusercontent\.com$/i.test(id))return toast('Mã không đúng dạng ...apps.googleusercontent.com');
+  await DB.put('settings','site',{...st,gcid:id});toast(id?'Đã lưu Google Client ID':'Đã tắt nút Google chính thức')};
 async function legacyCheck(id,pw){
   const h=await sha(id+':'+pw);let u,s;
   try{u=await DB.get('users',id)}catch(e){u=undefined}
@@ -733,10 +749,11 @@ function gateView(msg){
     <div class="login-panel-head"><span class="eyebrow">NÂNG CẤP TÀI KHOẢN · BẮT BUỘC</span><h2>${st===1?'Liên kết Gmail của bạn':'Xác minh Gmail'}</h2>
     <p>${st===1?`Xin chào <b>${esc(G.id)}</b>. Để tiếp tục, bạn cần liên kết một địa chỉ Gmail. Từ lần sau, bạn đăng nhập bằng Gmail và chính mật khẩu hiện tại.`:`Chúng tôi đã gửi email xác minh đến <b>${esc(G.em)}</b>. Hãy mở Gmail, bấm vào liên kết xác minh (kiểm tra cả thư rác), rồi quay lại đây.`}</p></div>
     ${msg?`<div class="card bad" style="padding:12px">${esc(msg)}</div>`:''}
-    ${st===1?`<div class="card login-form"><button type="button" class="btn login-submit" data-act="ggoogle">Liên kết bằng Google (khuyên dùng) <span>→</span></button><p class="mu sm">Nhanh nhất, không cần chờ email. Nếu đang mở web trong Zalo hoặc Facebook, hãy mở bằng Chrome hoặc Safari.</p></div><form class="card login-form" data-f="gmail"><div class="field"><label>Gmail</label><input name="gmail" type="email" required autocomplete="email" placeholder="ten.ban@gmail.com"></div><button class="btn login-submit">Gửi email xác minh <span>→</span></button></form>`
+    ${st===1?`<div class="card login-form"><div id="gbtn" style="display:flex;justify-content:center;margin:4px 0"></div><button id="gfb" type="button" class="btn login-submit" data-act="ggoogle">Liên kết bằng Google (khuyên dùng) <span>→</span></button><p class="mu sm">Nhanh nhất, không cần chờ email. Nếu đang mở web trong Zalo hoặc Facebook, hãy mở bằng Chrome hoặc Safari.</p></div><form class="card login-form" data-f="gmail"><div class="field"><label>Gmail</label><input name="gmail" type="email" required autocomplete="email" placeholder="ten.ban@gmail.com"></div><button class="btn login-submit">Gửi email xác minh <span>→</span></button></form>`
     :`<div class="card login-form"><button class="btn login-submit" data-act="gchk">Tôi đã xác minh <span>→</span></button><button class="btn o" data-act="gresend" type="button">Gửi lại email</button><button class="btn o" data-act="gback" type="button">Dùng Gmail khác</button></div>`}
     <p class="login-security"><button type="button" class="btn o sm" data-act="gcancel">← Quay lại đăng nhập</button></p>
   </section></div></div>`;
+  if(st===1)gsiInit();
 }
 FORM.gmail=async(f,d)=>{
   if(!G)return gateView();
@@ -1847,7 +1864,7 @@ service cloud.firestore {
 `;
 const _set3=VIEWS.set;
 VIEWS.set=function(){const r=_set3.apply(this,arguments);
-  if(S.user&&S.user.role==='admin'&&DB.app&&$('#main'))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><h3>Bảo mật tài khoản (Firebase Authentication)</h3><p class="mu sm">Dùng khi nâng cấp bảo mật. Thứ tự: (1) mọi quản trị/phó quản trị liên kết Gmail, (2) bấm Kiểm tra, (3) Chuyển mã băm, (4) thử Rules nghiêm ngặt trong Rules Playground rồi mới Publish.</p><div id="secout" class="sm mono" style="white-space:pre-wrap;margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" data-act="secdiag">Chẩn đoán đăng nhập</button><button class="btn o" data-act="secself">Tự kiểm tra Rules</button><button class="btn o" data-act="sec3scan">Kiểm tra dữ liệu bước 3</button><button class="btn o" data-act="sec3fix">Sửa dữ liệu bước 3</button><button class="btn o" data-act="secscan">Kiểm tra trạng thái</button><button class="btn" data-act="secmig">Chuyển mã băm sang khu bảo mật</button><button class="btn o" data-act="secrules">Sao chép Rules nghiêm ngặt</button></div></div>`);
+  if(S.user&&S.user.role==='admin'&&DB.app&&$('#main'))$('#main').insertAdjacentHTML('beforeend',`<div class="card"><h3>Bảo mật tài khoản (Firebase Authentication)</h3><p class="mu sm">Dùng khi nâng cấp bảo mật. Thứ tự: (1) mọi quản trị/phó quản trị liên kết Gmail, (2) bấm Kiểm tra, (3) Chuyển mã băm, (4) thử Rules nghiêm ngặt trong Rules Playground rồi mới Publish.</p><div id="secout" class="sm mono" style="white-space:pre-wrap;margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" data-act="secdiag">Chẩn đoán đăng nhập</button><button class="btn o" data-act="secself">Tự kiểm tra Rules</button><button class="btn o" data-act="sec3scan">Kiểm tra dữ liệu bước 3</button><button class="btn o" data-act="sec3fix">Sửa dữ liệu bước 3</button><button class="btn o" data-act="secgcid">Đặt Google Client ID</button><button class="btn o" data-act="secscan">Kiểm tra trạng thái</button><button class="btn" data-act="secmig">Chuyển mã băm sang khu bảo mật</button><button class="btn o" data-act="secrules">Sao chép Rules nghiêm ngặt</button></div></div>`);
   return r};
 ACT.secrules=()=>{(navigator.clipboard?navigator.clipboard.writeText(RULES_STRICT):Promise.reject()).then(()=>toast('Đã sao chép Rules nghiêm ngặt'),()=>prompt('Sao chép Rules:',RULES_STRICT))};
 ACT.secdiag=async()=>{const o=$('#secout');if(!o)return;o.textContent='Đang chẩn đoán…';const L=[];
