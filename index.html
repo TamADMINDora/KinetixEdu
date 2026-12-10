@@ -656,7 +656,7 @@ async function finishGoogle(m,auth,cred){
   let gi=null;try{gi=await DB.get('gmailIndex',nm)}catch(e){}
   if(gi&&gi.legacyId!==G.id){await undo();return gateView('Gmail này đã liên kết với một tài khoản khác. Hãy dùng Gmail của chính bạn.')}
   try{await putClaim(us,em)}catch(e){await undo();
-    if(e.code==='kx/badpw'){G=null;const cc=e.cause&&e.cause.code?' ['+e.cause.code+']':'';loginView('Không xác nhận được tên đăng nhập và mật khẩu cũ.'+cc);return toast('Không xác nhận được tên đăng nhập và mật khẩu cũ. Hãy kiểm tra lại, hoặc báo quản trị viên nếu bạn chắc chắn nhập đúng.'+cc)}
+    if(e.code==='kx/badpw'){G=null;const cc=e.cause&&e.cause.code?' ['+e.cause.code+']':'';loginView('Không xác nhận được tên đăng nhập và mật khẩu cũ. Nếu bạn đã liên kết Gmail trước đó, hãy đăng nhập bằng Gmail và mật khẩu.'+cc);return toast('Không xác nhận được tên đăng nhập và mật khẩu cũ. Nếu bạn đã liên kết Gmail trước đó, hãy đăng nhập bằng Gmail và mật khẩu. Hãy kiểm tra lại, hoặc báo quản trị viên nếu bạn chắc chắn nhập đúng.'+cc)}
     return toast('Hệ thống chưa sẵn sàng cho bước này (Rules). Vui lòng báo quản trị viên.')}
   G.cred=cred;G.em=em;G.nm=nm;
   return ACT.gchk();
@@ -709,6 +709,20 @@ function wrapDB(d){
     if(GATED.includes(c)){const ids=await enr();return(await Promise.all(ids.map(i=>d.listWhere(c,'courseId',i)))).flat()}
     if(c==='docs'){const ids=await enr();return(await Promise.all(['',...ids].map(i=>d.listWhere('docs','courseId',i)))).flat()}
     return raw(c)};
+  /* Bộ nhớ đệm: giảm số lượt đọc Firestore (mỗi tài liệu đọc = 1 lượt). Ghi dữ liệu sẽ xóa đệm của collection đó. */
+  const TTL={courses:600e3,lessons:600e3,questions:600e3,sheets:600e3,docs:600e3,notices:180e3,users:300e3,medals:120e3,attempts:90e3,enroll:45e3};
+  const lcache=new Map();let cu=null;
+  const cl=v=>typeof structuredClone==='function'?structuredClone(v):JSON.parse(JSON.stringify(v));
+  const base=d.list;
+  d.list=function(c){
+    const u=(typeof S!=='undefined'&&S&&S.user)?S.user.id:'';if(u!==cu){lcache.clear();cu=u}
+    const ttl=TTL[c];if(!ttl)return base(c);
+    const e=lcache.get(c);if(e&&Date.now()-e.t<ttl)return e.p.then(cl);
+    const p=base(c),ent={t:Date.now(),p};lcache.set(c,ent);
+    p.catch(()=>{if(lcache.get(c)===ent)lcache.delete(c)});
+    return p.then(cl)};
+  d.clearCache=()=>lcache.clear();
+  ['put','del','batch'].forEach(m=>{const f=d[m].bind(d);d[m]=async(...a)=>{const r=await f(...a);if(m==='batch')(a[0]||[]).forEach(x=>lcache.delete(x.c));else lcache.delete(a[0]);return r}});
   return d;
 }
 async function selfTests(){
@@ -716,7 +730,7 @@ async function selfTests(){
   const t=async(n,f,exp)=>{let ok;try{await f();ok=true}catch(e){ok=false}if(ok!==exp)bad++;R.push((ok===exp?'ĐẠT ':'LỖI ')+n+': '+(ok?'được phép':'bị chặn')+' (cần: '+(exp?'được phép':'bị chặn')+')')};
   const[us,cs,en]=await Promise.all([d.list('users'),d.list('courses'),d.list('enroll')]);
   const mine=new Set(en.filter(e=>e.user===me).map(e=>e.courseId)),inC=[...mine][0],outC=(cs.find(c=>!mine.has(c.id))||{}).id,oth=(us.find(u=>u.id!==me&&!isStaff(u))||{}).id;
-  for(const c of ['users','courses','notices','medals','attempts'])await t('Đọc '+c,()=>d.list(c),true);
+  for(const c of ['users','courses','notices','medals','attempts'])await t('Đọc '+c,()=>raw(c),true);
   await t('Đọc settings/site',()=>d.get('settings','site'),true);
   await t('Đọc userSecrets',()=>d.get('userSecrets',me),false);
   if(inC)for(const c of ['lessons','questions','sheets'])await t('Đọc '+c+' của khóa ĐÃ tham gia',()=>d.listWhere(c,'courseId',inC),true);else R.push('— Tài khoản này chưa tham gia khóa nào: bỏ qua các mục khóa đã tham gia');
@@ -774,7 +788,7 @@ FORM.gmail=async(f,d)=>{
     b.disabled=false;
     if(created&&cred&&e&&['kx/used','kx/badpw','kx/rules'].includes(e.code)){try{await cred.user.delete()}catch(_){}}
     const cc=e&&e.cause&&e.cause.code?' ['+e.cause.code+']':'';
-    if(e.code==='kx/badpw'){G=null;loginView('Không xác nhận được tên đăng nhập và mật khẩu cũ.'+cc);return toast('Không xác nhận được tên đăng nhập và mật khẩu cũ. Hãy kiểm tra lại, hoặc báo quản trị viên nếu bạn chắc chắn nhập đúng.'+cc)}
+    if(e.code==='kx/badpw'){G=null;loginView('Không xác nhận được tên đăng nhập và mật khẩu cũ. Nếu bạn đã liên kết Gmail trước đó, hãy đăng nhập bằng Gmail và mật khẩu.'+cc);return toast('Không xác nhận được tên đăng nhập và mật khẩu cũ. Nếu bạn đã liên kết Gmail trước đó, hãy đăng nhập bằng Gmail và mật khẩu. Hãy kiểm tra lại, hoặc báo quản trị viên nếu bạn chắc chắn nhập đúng.'+cc)}
     toast(e.code==='kx/rules'?'Hệ thống chưa sẵn sàng cho bước này (Rules). Vui lòng báo quản trị viên.':gErr(e));
   }
 };
