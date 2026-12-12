@@ -6,6 +6,10 @@
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <title>Kinetix Edu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Be+Vietnam+Pro:wght@400;500;700&family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#F8FAFC;--sf:#fff;--tx:#0F172A;--mu:#64748B;--ln:#E2E8F0;--g:#10B981;--b:#0284C7;--a:#F59E0B;--r:#DC2626;--grid:rgba(2,132,199,.07);color-scheme:light}
@@ -665,9 +669,11 @@ const LS={
   watch(c,cb){const f=()=>LS.list(c).then(cb);f();const t=setInterval(f,2000);return()=>clearInterval(t)}
 };
 async function fsInit(cfg){
-  const V='10.12.2',a=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),f=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const V='10.12.2',[a,f]=await Promise.all(['app','firestore'].map(n=>import(`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`)));
   const db=f.getFirestore(a.initializeApp(cfg)),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
-  return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>L(await f.getDocs(f.collection(db,c))),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
+  /* Bộ nhớ đệm: mỗi bảng chỉ tải 1 lần, sau đó Firestore tự đẩy phần thay đổi */
+  const C={},live=c=>{if(!C[c]){const e=C[c]={};e.p=new Promise((ok,no)=>f.onSnapshot(f.collection(db,c),{includeMetadataChanges:true},s=>{e.s=s;if(!s.metadata.fromCache)ok()},x=>{delete C[c];no(x)}))}return C[c].p.then(()=>C[c].s)};
+  return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>['docfiles','pdfs'].includes(c)?L(await f.getDocs(f.collection(db,c))):L(await live(c)),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
 }
 let DB=LS,MODE='Lưu cục bộ trong trình duyệt',PID='';
 /* Dán cấu hình Firebase (dạng JSON) thay cho null để MỌI người mở web đều tự liên kết cloud. Lấy sẵn dòng này trong Cài đặt. */
@@ -697,7 +703,8 @@ async function boot(){
   {const q=new URLSearchParams(location.search).get('code');if(q){sessionStorage.setItem('edp_pcode',q.trim().toUpperCase());try{history.replaceState(null,'',location.pathname)}catch(e){}}}
   const cfg=localStorage.getItem('edp_fbcfg')||(EMBEDDED_CFG&&JSON.stringify(EMBEDDED_CFG));
   if(cfg){try{const c=JSON.parse(cfg),d=await fsInit(c);await Promise.race([d.list('users'),new Promise((_,r)=>setTimeout(()=>r(new Error('quá thời gian chờ')),8000))]);DB=d;PID=c.projectId;MODE='Firebase Cloud Firestore'}catch(e){toast('Không liên kết được cloud ('+(e.code||e.message)+'), đang dùng chế độ cục bộ')}}
-  try{SITE=(await DB.get('settings','site'))||{}}catch(e){}applySite();try{AICFG=(await DB.get('settings','ai'))||{}}catch(e){}
+  DB=kxLimit(DB);
+  {const[st,ai]=await Promise.all(['site','ai'].map(k=>DB.get('settings',k).catch(()=>null)));SITE=st||{};applySite();AICFG=ai||{}}
   const me=sessionStorage.getItem('edp_sess');
   if(me){const u=(await DB.list('users')).find(x=>x.id===me);if(u){S.user=u;
     if(!isStaff(u)){S.sid=sessionStorage.getItem('edp_sid');let bad=!S.sid;try{const rr=await kxDevEnsure(u);if(!rr.ok)bad=true;else{const sk=u.id+'_'+(rr.type||kxDevType()),d=await DB.get('sessions',sk);if(d&&d.sid!==S.sid)bad=true;else if(!d&&!rr.err)await DB.put('sessions',sk,{user:u.id,sid:S.sid,type:rr.type,ip:await getIP(),ua:navigator.userAgent.slice(0,160),at:Date.now()})}}catch(e){}
@@ -2090,6 +2097,61 @@ VIEWS.orders=async()=>{const[os,cs]=await Promise.all([DB.list('orders'),DB.list
   $('#main').innerHTML=`<h1>Đơn đăng ký</h1><div class="card"><table><tr><th>Thời gian</th><th>Học viên</th><th>Gói</th><th>Môn chọn</th><th>Ghi chú</th><th>Trạng thái</th><th></th></tr>${[...os].sort((a,b)=>b.at-a.at).map(o=>`<tr><td class="sm">${new Date(o.at).toLocaleString('vi-VN')}</td><td><b>${esc(o.name)}</b><div class="mu sm mono">${esc(o.user)} · ${esc(o.phone)}</div></td><td>${esc(o.plan)}<div class="mu sm">${esc(o.price)}</div></td><td class="sm">${(o.courses||[]).map(nm).join(', ')||'–'}</td><td class="sm">${esc(o.note||'')}</td><td><select onchange="ACT.ostat('${o.id}',this.value)" style="width:auto">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${o.status===k?'selected':''}>${v}</option>`).join('')}</select></td><td style="white-space:nowrap"><button class="btn sm" data-act="oact" data-i="${o.id}" ${o.status==='done'||!(o.courses||[]).length?'disabled':''}>Kích hoạt</button> <button class="btn r sm" data-act="del" data-c="orders" data-i="${o.id}">Xóa</button></td></tr>`).join('')||'<tr><td colspan="7" class="mu">Chưa có đơn đăng ký nào.</td></tr>'}</table></div>`};
 ACT.ostat=async(id,v)=>{const o=(await DB.list('orders')).find(x=>x.id===id);if(o){await DB.put('orders',id,{...o,status:v});toast('Đã cập nhật trạng thái')}};
 ACT.oact=async d=>{const o=(await DB.list('orders')).find(x=>x.id===d.i);if(!o||!confirm('Kích hoạt '+(o.courses||[]).length+' bài ôn cho '+o.name+'?'))return;for(const c of o.courses||[])await DB.put('enroll',o.user+'_'+c,{user:o.user,courseId:c,at:Date.now()});await DB.put('orders',o.id,{...o,status:'done'});toast('Đã kích hoạt bài ôn cho học viên');go('orders')};
+/* ===== Thời hạn môn học và giới hạn gói tài khoản ===== */
+const DAY=864e5;
+async function kxCfg(db){const c=(await db.get('settings','limits').catch(()=>null))||{};return{def:c.def??30,course:c.course||{},max:c.max||{}}}
+function kxLimit(db){
+  const student=()=>S.user&&!isStaff(S.user),dead=e=>e.exp&&e.exp<Date.now();
+  return{...db,
+    list:async c=>{const r=await db.list(c);return c==='enroll'&&student()?r.filter(e=>!(e.user===S.user.id&&dead(e))):r},
+    put:async(c,id,o)=>{
+      if(c!=='enroll'||o.exp!==undefined)return db.put(c,id,o);
+      const cf=await kxCfg(db),old=await db.get(c,id),active=old&&!dead(old);
+      if(student()&&!active){
+        const max=+cf.max[S.user.tier||'free']||0,n=(await db.list(c)).filter(e=>e.user===o.user&&!dead(e)).length;
+        if(max&&n>=max){const m='Gói tài khoản của bạn chỉ được học tối đa '+max+' môn cùng lúc';toast(m);throw new Error(m)}
+      }
+      if(old&&!old.exp)return db.put(c,id,{...o,exp:0});
+      const days=S.pdays||+(cf.course[o.courseId]??cf.def);
+      return db.put(c,id,{...o,exp:days>0?(active?old.exp:Date.now())+days*DAY:0});
+    }
+  };
+}
+const _oact2=ACT.oact;
+ACT.oact=async d=>{
+  const o=(await DB.list('orders')).find(x=>x.id===d.i),p=o&&(await landing()).plans.find(x=>x.name===o.plan);
+  S.pdays=+(p&&p.days)||0;try{await _oact2(d)}finally{S.pdays=0}
+};
+const _course2=VIEWS.course;
+VIEWS.course=async function(){
+  let e=null;
+  if(!isStaff(S.user)){e=await DB.get('enroll',S.user.id+'_'+S.cid);if(e&&e.exp&&e.exp<Date.now()){toast('Môn này đã hết hạn, hãy gia hạn để học tiếp');return go('kho')}}
+  await _course2.apply(this,arguments);
+  if(e&&e.exp&&S.v==='course')$('#main').insertAdjacentHTML('afterbegin',`<div class="card sm">⏳ Còn <b>${Math.ceil((e.exp-Date.now())/DAY)} ngày</b> học môn này (đến ${new Date(e.exp).toLocaleDateString('vi-VN')})</div>`);
+};
+const _set2=VIEWS.set;
+VIEWS.set=async function(){
+  await _set2.apply(this,arguments);
+  if(S.user.role!=='admin')return;
+  const[cf,cs]=await Promise.all([kxCfg(DB),DB.list('courses')]);if(S.v!=='set')return;
+  const num=(n,l,v,ph='')=>`<div><label>${esc(l)}</label><input type="number" min="0" name="${n}" value="${v}" placeholder="${ph}"></div>`;
+  $('#main').insertAdjacentHTML('afterbegin',`<form class="card" data-f="limits"><h3>Thời hạn môn học và giới hạn tài khoản</h3>
+  <div class="fg">${num('def','Số ngày học mặc định (0 = không giới hạn)',cf.def)}</div>
+  <div class="fg">${cs.map(c=>num('c_'+c.id,'Số ngày: '+c.name,cf.course[c.id]??'','theo mặc định')).join('')}</div>
+  <div class="fg">${['free','plus','pro'].map(t=>num('m_'+t,'Số môn tối đa: '+t.toUpperCase()+' (0 = không giới hạn)',cf.max[t]||0)).join('')}</div>
+  <button class="btn">Lưu giới hạn</button> <button type="button" class="btn o" data-act="oldexp">Áp hạn cho học viên cũ</button></form>`);
+};
+FORM.limits=async(f,d)=>{
+  const course={},max={};
+  for(const[k,v]of new FormData(f)){if(k.startsWith('c_')&&v!=='')course[k.slice(2)]=+v;if(k.startsWith('m_'))max[k.slice(2)]=+v||0}
+  await DB.put('settings','limits',{def:Math.max(0,+d.def||0),course,max});toast('Đã lưu giới hạn');
+};
+ACT.oldexp=async()=>{
+  if(!confirm('Đặt hạn, tính từ hôm nay, cho mọi lượt ghi danh chưa có hạn? (Dùng số ngày đã lưu)'))return;
+  const cf=await kxCfg(DB);let n=0;
+  for(const e of await DB.list('enroll')){const days=+(cf.course[e.courseId]??cf.def);if(!e.exp&&days>0){await DB.put('enroll',e.id,{...e,exp:Date.now()+days*DAY});n++}}
+  toast('Đã đặt hạn cho '+n+' lượt ghi danh');
+};
 boot();
 </script>
 </body>
