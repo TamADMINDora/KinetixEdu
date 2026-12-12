@@ -1427,7 +1427,7 @@ ACT.setrole=async d=>{if(S.user.role!=='admin')return;const u=(await DB.list('us
 VIEWS.users=async()=>{
   const us=await DB.list('users');
   $('#main').innerHTML=`<h1>Người dùng</h1><form class="card" data-f="user"><div class="fg"><div><label>Họ tên</label><input name="name" required></div><div><label>Tên đăng nhập</label><input name="user" required pattern="[A-Za-z0-9._\\-]+"></div><div><label>Mật khẩu (từ 6 ký tự)</label><input name="pw" required minlength="6"></div><div><label>Vai trò</label><select name="role"><option value="student">Học viên</option><option value="sub">Phó quản trị (xem thống kê, gửi thông báo)</option><option value="admin">Quản trị viên</option></select></div></div><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin-bottom:12px"><input type="checkbox" name="must" checked style="width:auto"> Bắt buộc đổi mật khẩu khi đăng nhập lần đầu</label><button class="btn">Tạo tài khoản</button></form>${S.fresh&&S.fresh.length?`<div class="card ok"><h3>Thông tin đăng nhập mới</h3><p class="mu sm">Mật khẩu chỉ hiện ở đây cho đến khi bạn rời khỏi mục này hoặc tải lại trang, vì web không lưu mật khẩu dạng đọc được. Hãy sao chép và gửi cho học viên.</p><textarea readonly class="mono" onclick="this.select()">${esc(S.fresh.map(x=>x.user+' / '+x.pw).join('\n'))}</textarea></div>`:''}
-  <div class="card"><table><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Gói</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.name)}</td><td class="id">${esc(u.id)}</td><td>${u.role==='admin'?'Quản trị':u.role==='sub'?'Phó quản trị':'Học viên'}</td><td>${isStaff(u)?'–':`<select onchange="ACT.settier('${esc(u.id)}',this.value)" style="width:auto">${[['free','Free'],['plus','Plus'],['pro','Pro']].map(([v,n])=>`<option value="${v}" ${(u.tier||'free')===v?'selected':''}>${n}</option>`).join('')}</select>`}</td><td>${u.id===S.user.id?'':`${u.role==='admin'?'':`<button class="btn o sm" data-act="setrole" data-i="${u.id}">${u.role==='sub'?'Gỡ phó quản trị':'Làm phó quản trị'}</button> `}<button class="btn o sm" data-act="pwreset" data-i="${u.id}">Đặt lại mật khẩu</button> <button class="btn r sm" data-act="del" data-c="users" data-i="${u.id}">Xóa</button>`}</td></tr>`).join('')}</table></div>`;
+  <div class="card"><table><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Gói</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.name)}</td><td class="id">${esc(u.id)}</td><td>${u.role==='admin'?'Quản trị':u.role==='sub'?'Phó quản trị':'Học viên'}</td><td>${isStaff(u)?'–':`<select onchange="ACT.settier('${esc(u.id)}',this.value)" style="width:auto">${[['free','Free'],['plus','Plus'],['pro','Pro']].map(([v,n])=>`<option value="${v}" ${(u.tier||'free')===v?'selected':''}>${n}</option>`).join('')}</select><div class="mu sm">${kxUntil(u)}</div>`}</td><td>${u.id===S.user.id?'':`${u.role==='admin'?'':`<button class="btn o sm" data-act="setrole" data-i="${u.id}">${u.role==='sub'?'Gỡ phó quản trị':'Làm phó quản trị'}</button> `}<button class="btn o sm" data-act="pwreset" data-i="${u.id}">Đặt lại mật khẩu</button> <button class="btn r sm" data-act="del" data-c="users" data-i="${u.id}">Xóa</button>`}</td></tr>`).join('')}</table></div>`;
 };
 FORM.user=async(f,d)=>{const id=d.user.trim().toLowerCase();if((await DB.list('users')).some(u=>u.id===id))return toast('Tên đăng nhập đã tồn tại');await DB.put('users',id,{id,name:d.name.trim(),role:d.role,hash:await sha(id+':'+d.pw),mustChange:!!d.must});(S.fresh=S.fresh||[]).push({user:id,pw:d.pw});toast('Đã tạo tài khoản');go('users')};
 VIEWS.set=()=>{
@@ -2099,18 +2099,17 @@ ACT.ostat=async(id,v)=>{const o=(await DB.list('orders')).find(x=>x.id===id);if(
 ACT.oact=async d=>{const o=(await DB.list('orders')).find(x=>x.id===d.i);if(!o||!confirm('Kích hoạt '+(o.courses||[]).length+' bài ôn cho '+o.name+'?'))return;for(const c of o.courses||[])await DB.put('enroll',o.user+'_'+c,{user:o.user,courseId:c,at:Date.now()});await DB.put('orders',o.id,{...o,status:'done'});toast('Đã kích hoạt bài ôn cho học viên');go('orders')};
 /* ===== Thời hạn môn học và giới hạn gói tài khoản ===== */
 const DAY=864e5;
-async function kxCfg(db){const c=(await db.get('settings','limits').catch(()=>null))||{};return{def:c.def??30,course:c.course||{},max:c.max||{}}}
+async function kxCfg(db){const c=(await db.get('settings','limits').catch(()=>null))||{};return{def:c.def??30,course:c.course||{},tier:c.tier||{plus:30,pro:30}}}
 function kxLimit(db){
   const student=()=>S.user&&!isStaff(S.user),dead=e=>e.exp&&e.exp<Date.now();
+  /* Hết hạn Plus/Pro thì tính là Free */
+  const tierNow=u=>u&&u.tierExp&&u.tierExp<Date.now()?{...u,tier:'free',tierExp:0}:u;
   return{...db,
-    list:async c=>{const r=await db.list(c);return c==='enroll'&&student()?r.filter(e=>!(e.user===S.user.id&&dead(e))):r},
+    get:async(c,id)=>{const r=await db.get(c,id);return c==='users'?tierNow(r):r},
+    list:async c=>{const r=await db.list(c);if(c==='users')return r.map(tierNow);return c==='enroll'&&student()?r.filter(e=>!(e.user===S.user.id&&dead(e))):r},
     put:async(c,id,o)=>{
       if(c!=='enroll'||o.exp!==undefined)return db.put(c,id,o);
       const cf=await kxCfg(db),old=await db.get(c,id),active=old&&!dead(old);
-      if(student()&&!active){
-        const max=+cf.max[S.user.tier||'free']||0,n=(await db.list(c)).filter(e=>e.user===o.user&&!dead(e)).length;
-        if(max&&n>=max){const m='Gói tài khoản của bạn chỉ được học tối đa '+max+' môn cùng lúc';toast(m);throw new Error(m)}
-      }
       if(old&&!old.exp)return db.put(c,id,{...o,exp:0});
       const days=S.pdays||+(cf.course[o.courseId]??cf.def);
       return db.put(c,id,{...o,exp:days>0?(active?old.exp:Date.now())+days*DAY:0});
@@ -2135,22 +2134,41 @@ VIEWS.set=async function(){
   if(S.user.role!=='admin')return;
   const[cf,cs]=await Promise.all([kxCfg(DB),DB.list('courses')]);if(S.v!=='set')return;
   const num=(n,l,v,ph='')=>`<div><label>${esc(l)}</label><input type="number" min="0" name="${n}" value="${v}" placeholder="${ph}"></div>`;
-  $('#main').insertAdjacentHTML('afterbegin',`<form class="card" data-f="limits"><h3>Thời hạn môn học và giới hạn tài khoản</h3>
+  $('#main').insertAdjacentHTML('afterbegin',`<form class="card" data-f="limits"><h3>Thời hạn môn học và gói Plus / Pro</h3>
   <div class="fg">${num('def','Số ngày học mặc định (0 = không giới hạn)',cf.def)}</div>
   <div class="fg">${cs.map(c=>num('c_'+c.id,'Số ngày: '+c.name,cf.course[c.id]??'','theo mặc định')).join('')}</div>
-  <div class="fg">${['free','plus','pro'].map(t=>num('m_'+t,'Số môn tối đa: '+t.toUpperCase()+' (0 = không giới hạn)',cf.max[t]||0)).join('')}</div>
+  <div class="fg">${['plus','pro'].map(t=>num('t_'+t,'Gói '+t.toUpperCase()+' dùng trong số ngày (0 = không giới hạn)',cf.tier[t]??0)).join('')}</div>
   <button class="btn">Lưu giới hạn</button> <button type="button" class="btn o" data-act="oldexp">Áp hạn cho học viên cũ</button></form>`);
 };
 FORM.limits=async(f,d)=>{
-  const course={},max={};
-  for(const[k,v]of new FormData(f)){if(k.startsWith('c_')&&v!=='')course[k.slice(2)]=+v;if(k.startsWith('m_'))max[k.slice(2)]=+v||0}
-  await DB.put('settings','limits',{def:Math.max(0,+d.def||0),course,max});toast('Đã lưu giới hạn');
+  const course={},tier={};
+  for(const[k,v]of new FormData(f)){if(k.startsWith('c_')&&v!=='')course[k.slice(2)]=+v;if(k.startsWith('t_'))tier[k.slice(2)]=+v||0}
+  await DB.put('settings','limits',{def:Math.max(0,+d.def||0),course,tier});toast('Đã lưu giới hạn');
 };
 ACT.oldexp=async()=>{
-  if(!confirm('Đặt hạn, tính từ hôm nay, cho mọi lượt ghi danh chưa có hạn? (Dùng số ngày đã lưu)'))return;
+  if(!confirm('Đặt hạn, tính từ hôm nay, cho mọi môn đã ghi danh và tài khoản Plus/Pro chưa có hạn? (Dùng số ngày đã lưu)'))return;
   const cf=await kxCfg(DB);let n=0;
   for(const e of await DB.list('enroll')){const days=+(cf.course[e.courseId]??cf.def);if(!e.exp&&days>0){await DB.put('enroll',e.id,{...e,exp:Date.now()+days*DAY});n++}}
-  toast('Đã đặt hạn cho '+n+' lượt ghi danh');
+  let m=0;for(const u of await DB.list('users')){const days=+cf.tier[u.tier]||0;if(!u.tierExp&&days>0){await DB.put('users',u.id,{...u,tierExp:Date.now()+days*DAY});m++}}
+  toast('Đã đặt hạn cho '+n+' lượt ghi danh và '+m+' tài khoản Plus/Pro');
+};
+/* ===== Thời hạn gói Plus / Pro ===== */
+ACT.settier=async(id,v)=>{
+  const u=await DB.get('users',id);if(!u)return;
+  const days=+(await kxCfg(DB)).tier[v]||0;
+  await DB.put('users',id,{...u,tier:v,tierExp:days>0?Date.now()+days*DAY:0});toast('Đã cập nhật gói tài khoản');go('users');
+};
+const kxUntil=u=>u.tierExp?'đến '+new Date(u.tierExp).toLocaleDateString('vi-VN'):'';
+const _shell3=shell;
+shell=function(){
+  const r=_shell3.apply(this,arguments),u=S.user;
+  if(!isStaff(u)&&u.tierExp){const el=document.querySelector('.profile-meta span');if(el)el.textContent+=' · '+kxUntil(u)}
+  return r;
+};
+const _up3=ACT.uppro;
+ACT.uppro=async function(){
+  const was=S.user.tier;await _up3.apply(this,arguments);
+  if(was!=='pro'&&S.user.tier==='pro'){const days=+(await kxCfg(DB)).tier.pro||0,u=await DB.get('users',S.user.id);if(days>0){u.tierExp=S.user.tierExp=Date.now()+days*DAY;await DB.put('users',u.id,u)}}
 };
 boot();
 </script>
