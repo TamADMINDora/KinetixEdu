@@ -650,6 +650,7 @@ function czBox(q,a,ctx,ck){
   return`<div class="cz" data-cz="${ctx}"><div class="qt">${h}</div><div class="mu sm" style="margin-top:10px">Bấm vào từ (hoặc kéo thả) để điền lần lượt vào các chỗ trống. Bấm vào từ đã điền để gỡ ra.</div><div class="cz-bank">${bank||'<span class="mu sm">Đã dùng hết các từ</span>'}</div><button type="button" class="btn o sm" data-act="czclr" style="margin-top:8px">Xóa hết</button></div>`;
 }
 const czCtx=el=>{const c=el.closest&&el.closest('.cz');if(!c)return null;
+  if(c.dataset.cz[0]==='s')return X&&X.cz?X.cz(+c.dataset.cz.slice(1)):null;
   if(c.dataset.cz==='x')return X&&X.q?{q:X.q(),a:X.a(),set:v=>X.set(v)}:null;
   if(c.dataset.cz==='p'&&PR&&PR.qs[PR.i]){const q=PR.qs[PR.i];return{q,a:PR.ans[q.id],lock:!!PR.done[q.id],set:v=>{PR.ans[q.id]=v;practice()}}}
   return null};
@@ -1299,17 +1300,21 @@ VIEWS.sheets=async()=>{
   <div style="margin-bottom:12px"><label>Đáp án phần I: viết liền hoặc cách nhau bằng dấu cách, ví dụ ABCDDCBA</label><input name="kI" class="mono"></div>
   <div style="margin-bottom:12px"><label>Đáp án phần II: mỗi câu một dòng, 4 ký tự Đ/S, ví dụ ĐSĐS</label><textarea name="kII" class="mono"></textarea></div>
   <div style="margin-bottom:12px"><label>Đáp án phần III: mỗi câu một dòng</label><textarea name="kIII" class="mono"></textarea></div>
+  <div style="margin-bottom:12px"><label>Phần IV, điền từ kéo thả (mỗi câu một dòng)</label><textarea name="kCZ" placeholder="Thủ đô là ____, thành phố lớn nhất là ____. | Hà Nội ; TP. Hồ Chí Minh | Huế ; Đà Nẵng | Giải thích (không bắt buộc)"></textarea><div class="mu sm">Câu có ____ | từ đúng theo thứ tự ; | từ gây nhiễu ; | giải thích</div></div>
+  <div class="fg"><div><label>File giải thích PDF (tối đa 5 MB, hiện sau khi nộp bài; để trống nếu giữ file cũ)</label><input name="expf" type="file" accept="application/pdf"></div><div><label>Hoặc liên kết PDF giải thích</label><input name="expUrl" type="url" placeholder="https://"></div></div>
   <div style="display:flex;gap:10px"><button class="btn" id="ssub">Lưu đề</button><button type="button" class="btn o" data-act="shreset">Hủy sửa</button></div></form>
-  <div class="card">${shs.length?`<table><tr><th>Đề</th><th>Bài ôn tập</th><th>Cấu trúc</th><th>File</th><th></th></tr>${shs.sort((a,b)=>b.at-a.at).map(x=>`<tr><td><b>${esc(x.title)}</b></td><td>${cn(x.courseId)}</td><td class="mono sm">${x.nI}/${x.nII}/${x.nIII}, ${x.mins?x.mins+' phút':'không giới hạn'}</td><td class="sm">${x.pdfId?esc(x.pdfName||'PDF đã tải lên'):'Liên kết'}</td><td style="white-space:nowrap"><button class="btn o sm" data-act="shedit" data-i="${x.id}">Sửa</button> <button class="btn r sm" data-act="del" data-c="sheets" data-i="${x.id}">Xóa</button></td></tr>`).join('')}</table>`:'<p class="mu">Chưa có đề nào.</p>'}</div>`;
+  <div class="card">${shs.length?`<table><tr><th>Đề</th><th>Bài ôn tập</th><th>Cấu trúc</th><th>File</th><th></th></tr>${shs.sort((a,b)=>b.at-a.at).map(x=>`<tr><td><b>${esc(x.title)}</b></td><td>${cn(x.courseId)}</td><td class="mono sm">${x.nI}/${x.nII}/${x.nIII}/${(x.cz||[]).length}${x.expId||x.expUrl?', có giải thích':''}, ${x.mins?x.mins+' phút':'không giới hạn'}</td><td class="sm">${x.pdfId?esc(x.pdfName||'PDF đã tải lên'):'Liên kết'}</td><td style="white-space:nowrap"><button class="btn o sm" data-act="shedit" data-i="${x.id}">Sửa</button> <button class="btn r sm" data-act="del" data-c="sheets" data-i="${x.id}">Xóa</button></td></tr>`).join('')}</table>`:'<p class="mu">Chưa có đề nào.</p>'}</div>`;
 };
 FORM.sheet=async(f,d)=>{
   const nI=+d.nI||0,nII=+d.nII||0,nIII=+d.nIII||0,kI=[...d.kI.replace(/[^A-Da-d]/g,'').toUpperCase()].map(c=>'ABCD'.indexOf(c)),
     kII=d.kII.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>parseAns(2,x)),kIII=d.kIII.split('\n').map(x=>x.trim()).filter(Boolean);
-  if(nI+nII+nIII<1)return toast('Đề cần có ít nhất 1 câu');
+  const cz=[];
+  for(const[i,l]of String(d.kCZ||'').split('\n').map(x=>x.trim()).filter(Boolean).entries()){const[text,ans,dis,exp]=l.split('|').map(x=>x.trim()),q=mkC(d.c,'',{text,ans,dis,exp});if(!q)return toast(`Phần IV dòng ${i+1}: số chỗ trống ____ phải bằng số từ đúng`);cz.push({text:q.text,ans:q.ans,bank:q.bank,exp:q.exp,cloze:true})}
+  if(nI+nII+nIII+cz.length<1)return toast('Đề cần có ít nhất 1 câu');
   if(kI.length!==nI)return toast(`Đáp án phần I cần đúng ${nI} ký tự A–D, hiện có ${kI.length}`);
   if(kII.length!==nII||kII.includes(null))return toast(`Đáp án phần II cần đúng ${nII} dòng, mỗi dòng 4 ký tự Đ/S`);
   if(kIII.length!==nIII)return toast(`Đáp án phần III cần đúng ${nIII} dòng, hiện có ${kIII.length}`);
-  const old=d.sid&&SC[d.sid],rec={courseId:d.c,title:d.title.trim(),mins:+d.mins||0,nI,nII,nIII,kI,kII:kII.map(a=>a.map(v=>v?'Đ':'S').join('')),kIII,at:old?old.at:Date.now(),pdfId:old?old.pdfId||'':'',pdfN:old?old.pdfN||0:0,pdfUrl:old?old.pdfUrl||'':'',pdfName:old?old.pdfName||'':''};
+  const old=d.sid&&SC[d.sid],rec={courseId:d.c,title:d.title.trim(),mins:+d.mins||0,nI,nII,nIII,kI,kII:kII.map(a=>a.map(v=>v?'Đ':'S').join('')),kIII,at:old?old.at:Date.now(),pdfId:old?old.pdfId||'':'',pdfN:old?old.pdfN||0:0,pdfUrl:old?old.pdfUrl||'':'',pdfName:old?old.pdfName||'':'',cz,expId:old?old.expId||'':'',expN:old?old.expN||0:0,expUrl:old?old.expUrl||'':''};
   const dropOld=async()=>{if(rec.pdfId){for(let i=0;i<rec.pdfN;i++)await DB.del('pdfs',rec.pdfId+'_'+i);rec.pdfId='';rec.pdfN=0;rec.pdfName=''}};
   if(d.pdf&&d.pdf.size){
     if(d.pdf.size>5e6)return toast('File PDF lớn hơn 5 MB. Hãy nén file hoặc dùng liên kết');
@@ -1320,9 +1325,18 @@ FORM.sheet=async(f,d)=>{
     rec.pdfId=pid;rec.pdfN=n;rec.pdfName=d.pdf.name;rec.pdfUrl='';
   }else if(d.url.trim()){if(!/^https?:\/\//.test(d.url.trim()))return toast('Liên kết phải bắt đầu bằng http hoặc https');await dropOld();rec.pdfUrl=d.url.trim()}
   if(!rec.pdfId&&!rec.pdfUrl)return toast('Hãy tải file PDF lên hoặc dán liên kết');
+  const dropExp=async()=>{for(let i=0;i<rec.expN;i++)await DB.del('pdfs',rec.expId+'_'+i);rec.expId='';rec.expN=0};
+  if(d.expf&&d.expf.size){
+    if(d.expf.size>5e6)return toast('File giải thích lớn hơn 5 MB. Hãy nén file hoặc dùng liên kết');
+    toast('Đang tải file giải thích...');
+    const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(d.expf)});
+    await dropExp();const pid=uid(),Z=600000,n=Math.ceil(b64.length/Z);
+    for(let i=0;i<n;i++)await DB.put('pdfs',pid+'_'+i,{pid,i,n,d:b64.slice(i*Z,(i+1)*Z)});
+    rec.expId=pid;rec.expN=n;rec.expUrl='';
+  }else if((d.expUrl||'').trim()){if(!/^https?:\/\//.test(d.expUrl.trim()))return toast('Liên kết giải thích phải bắt đầu bằng http hoặc https');await dropExp();rec.expUrl=d.expUrl.trim()}
   await DB.put('sheets',d.sid||uid(),rec);toast('Đã lưu đề');go('sheets');
 };
-ACT.shedit=d=>{const x=SC[d.i],e=$('#sf').elements;e.sid.value=x.id;e.c.value=x.courseId;e.title.value=x.title;e.mins.value=x.mins;e.url.value=x.pdfUrl||'';e.nI.value=x.nI;e.nII.value=x.nII;e.nIII.value=x.nIII;e.kI.value=x.kI.map(k=>'ABCD'[k]).join('');e.kII.value=x.kII.join('\n');e.kIII.value=x.kIII.join('\n');$('#ssub').textContent='Lưu thay đổi';$('#sf').scrollIntoView({block:'center'})};
+ACT.shedit=d=>{const x=SC[d.i],e=$('#sf').elements;e.sid.value=x.id;e.c.value=x.courseId;e.title.value=x.title;e.mins.value=x.mins;e.url.value=x.pdfUrl||'';e.nI.value=x.nI;e.nII.value=x.nII;e.nIII.value=x.nIII;e.kI.value=x.kI.map(k=>'ABCD'[k]).join('');e.kII.value=x.kII.join('\n');e.kIII.value=x.kIII.join('\n');e.kCZ.value=(x.cz||[]).map(q=>[q.text,q.ans.join(' ; '),disOf(q).join(' ; '),q.exp||''].join(' | ')).join('\n');e.expUrl.value=x.expUrl||'';$('#ssub').textContent='Lưu thay đổi';$('#sf').scrollIntoView({block:'center'})};
 ACT.shreset=()=>{$('#sf').reset();$('#sf').elements.sid.value='';$('#ssub').textContent='Lưu đề'};
 function loadPdfJs(){return PJS||(PJS=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok()};s.onerror=no;document.head.append(s)}))}
 async function showPdf(el,sh){
@@ -1337,16 +1351,16 @@ async function showPdf(el,sh){
 }
 ACT.shstart=async d=>{
   const sh=await DB.get('sheets',d.s),c=await DB.get('courses',sh.courseId);
-  const A={id:uid(),user:S.user.id,name:S.user.name,courseId:sh.courseId,sheetId:sh.id,lessonId:'',courseName:c.name+' / '+sh.title,start:Date.now(),mins:sh.mins||0,qs:[],total:sh.nI+sh.nII+sh.nIII,
-    ans:{I:Array(sh.nI).fill(null),II:Array(sh.nII).fill('----'),III:Array(sh.nIII).fill('')},answered:0,status:'doing',score:null,ip:await getIP(),updated:Date.now(),
-    sheet:{title:sh.title,nI:sh.nI,nII:sh.nII,nIII:sh.nIII,kI:sh.kI,kII:sh.kII,kIII:sh.kIII,pdfId:sh.pdfId||'',pdfN:sh.pdfN||0,pdfUrl:sh.pdfUrl||''}};
+  const A={id:uid(),user:S.user.id,name:S.user.name,courseId:sh.courseId,sheetId:sh.id,lessonId:'',courseName:c.name+' / '+sh.title,start:Date.now(),mins:sh.mins||0,qs:[],total:sh.nI+sh.nII+sh.nIII+(sh.cz||[]).length,
+    ans:{I:Array(sh.nI).fill(null),II:Array(sh.nII).fill('----'),III:Array(sh.nIII).fill(''),IV:{}},answered:0,status:'doing',score:null,ip:await getIP(),updated:Date.now(),
+    sheet:{cz:(sh.cz||[]).map(czSh),title:sh.title,nI:sh.nI,nII:sh.nII,nIII:sh.nIII,kI:sh.kI,kII:sh.kII,kIII:sh.kIII,pdfId:sh.pdfId||'',pdfN:sh.pdfN||0,pdfUrl:sh.pdfUrl||''}};
   await DB.put('attempts',A.id,A);sheetExam(A);
 };
-const shGrade=A=>{const s=A.sheet,K=A.ans;let t=0;s.kI.forEach((k,i)=>{if(K.I[i]===k)t++});s.kII.forEach((k,i)=>{const a=K.II[i]||'----';let c=0;for(let j=0;j<4;j++)if(a[j]===k[j])c++;t+=[0,.1,.25,.5,1][c]});s.kIII.forEach((k,i)=>{if(norm(K.III[i])&&norm(K.III[i])===norm(k))t++});return Math.round(t/A.total*1000)/100};
+const shGrade=A=>{const s=A.sheet,K=A.ans;let t=0;s.kI.forEach((k,i)=>{if(K.I[i]===k)t++});s.kII.forEach((k,i)=>{const a=K.II[i]||'----';let c=0;for(let j=0;j<4;j++)if(a[j]===k[j])c++;t+=[0,.1,.25,.5,1][c]});s.kIII.forEach((k,i)=>{if(norm(K.III[i])&&norm(K.III[i])===norm(k))t++});(s.cz||[]).forEach((q,i)=>{t+=czGrade(q,(K.IV||{})[i])});return Math.round(t/A.total*1000)/100};
 function sheetExam(A){
-  S.off&&S.off();S.cid=A.courseId;const sh=A.sheet,K=A.ans;
+  S.off&&S.off();S.cid=A.courseId;const sh=A.sheet,K=A.ans,CZ=sh.cz||[];K.IV=K.IV||{};
   $('#main').innerHTML='<div class="sx"><div class="card pdfbox" id="pdf"></div><div class="card" id="asw"></div></div>';showPdf($('#pdf'),sh);
-  const cnt=()=>K.I.filter(v=>v!=null).length+K.II.filter(v=>/[ĐS]/.test(v)).length+K.III.filter(v=>norm(v)).length;
+  const cnt=()=>K.I.filter(v=>v!=null).length+K.II.filter(v=>/[ĐS]/.test(v)).length+K.III.filter(v=>norm(v)).length+Object.values(K.IV).filter(a=>a.some(v=>v!=null)).length;
   const save=()=>{A.updated=Date.now();A.answered=cnt();return DB.put('attempts',A.id,A)};
   const touch=()=>{if(!touch.t)touch.t=setTimeout(()=>{touch.t=0;save()},1500)};
   const upd=()=>{const c=$('#cnt');if(c)c.textContent=`Đã trả lời ${cnt()}/${A.total}`};
@@ -1355,14 +1369,15 @@ function sheetExam(A){
     el.innerHTML=`<div class="ahd"><div class="timer" id="tm" style="margin:0;font-size:22px"></div><div style="display:flex;gap:8px"><button class="btn o sm" data-act="shexit">Lưu và thoát</button><button class="btn sm" data-act="shsubmit">Nộp bài</button></div></div><div class="mu sm" id="cnt" style="margin:8px 0"></div>
     ${sh.nI?`<h3>Phần I</h3>${K.I.map((v,i)=>`<div class="ar"><b>${i+1}</b>${[0,1,2,3].map(k=>`<button class="ab ${v===k?'on':''}" data-act="shA" data-i="${i}" data-k="${k}">${'ABCD'[k]}</button>`).join('')}</div>`).join('')}`:''}
     ${sh.nII?`<h3>Phần II</h3>${K.II.map((v,i)=>`<div class="ar2"><b>Câu ${i+1}</b>${[0,1,2,3].map(j=>`<div class="ar"><span class="mono" style="width:30px">${'abcd'[j]})</span><button class="ab sq ${v[j]==='Đ'?'on':''}" data-act="shB" data-i="${i}" data-j="${j}" data-v="Đ">Đúng</button><button class="ab sq ${v[j]==='S'?'on':''}" data-act="shB" data-i="${i}" data-j="${j}" data-v="S">Sai</button></div>`).join('')}</div>`).join('')}`:''}
-    ${sh.nIII?`<h3>Phần III</h3>${K.III.map((v,i)=>`<div class="ar"><b>${i+1}</b><input data-sh3="${i}" value="${esc(v)}" placeholder="Đáp số" autocomplete="off"></div>`).join('')}`:''}`;
+    ${sh.nIII?`<h3>Phần III</h3>${K.III.map((v,i)=>`<div class="ar"><b>${i+1}</b><input data-sh3="${i}" value="${esc(v)}" placeholder="Đáp số" autocomplete="off"></div>`).join('')}`:''}
+    ${CZ.length?`<h3>Phần IV, điền từ</h3>${CZ.map((q,i)=>`<b>Câu ${i+1}</b>${czBox(q,K.IV[i],'s'+i)}`).join('')}`:''}`;
     el.scrollTop=st;upd();tick()};
   const iv=[setInterval(tick,1000),setInterval(save,10000)];
   const submit=async()=>{X.stop();A.score=shGrade(A);A.status='done';A.end=Date.now();await save();X=null;resultSheet(A,true);kxMedalCheck()};
   X={stop:()=>{iv.forEach(clearInterval);clearTimeout(touch.t)},
     shA:(i,k)=>{K.I[i]=K.I[i]===k?null:k;touch();draw()},
     shB:(i,j,v)=>{const a=K.II[i].split('');a[j]=a[j]===v?'-':v;K.II[i]=a.join('');touch();draw()},
-    sh3:(i,v)=>{K.III[i]=v;touch();upd()},submit,exit:async()=>{await save();go('course')}};
+    sh3:(i,v)=>{K.III[i]=v;touch();upd()},cz:i=>({q:CZ[i],a:K.IV[i],set:v=>{K.IV[i]=v;touch();draw()}}),submit,exit:async()=>{await save();go('course')}};
   draw();
 }
 ACT.shA=d=>X.shA(+d.i,+d.k);ACT.shB=d=>X.shB(+d.i,+d.j,d.v);ACT.shexit=()=>X.exit();ACT.shsubmit=()=>confirm('Nộp bài ngay bây giờ?')&&X.submit();
@@ -1371,7 +1386,8 @@ function resultSheet(A,fresh){
   s.kI.forEach((k,i)=>rows+=row('I.'+(i+1),K.I[i]==null?'-':'ABCD'[K.I[i]],K.I[i]===k,'ABCD'[k]));
   s.kII.forEach((k,i)=>{const a=K.II[i]||'----';rows+=row('II.'+(i+1),a,a===k,k)});
   s.kIII.forEach((k,i)=>rows+=row('III.'+(i+1),K.III[i]||'-',norm(K.III[i])&&norm(K.III[i])===norm(k),k));
-  $('#main').innerHTML=`<h1>Kết quả: ${esc(A.courseName)}</h1><div class="card"><div class="mono" style="font-size:38px;color:var(--g)">${A.score}/10</div><span class="mu">Đã trả lời ${A.answered}/${A.total} câu</span> <button class="btn o sm" data-act="go" data-v="${fresh&&S.user.role!=='admin'?'course':S.user.role==='admin'?'live':'hist'}">${fresh&&S.user.role!=='admin'?'Quay lại bài ôn tập':'Quay lại'}</button></div><div class="card"><table><tr><th>Câu</th><th>Bạn chọn</th><th>Đáp án</th><th></th></tr>${rows}</table></div>`;
+  $('#main').innerHTML=`<h1>Kết quả: ${esc(A.courseName)}</h1><div class="card"><div class="mono" style="font-size:38px;color:var(--g)">${A.score}/10</div><span class="mu">Đã trả lời ${A.answered}/${A.total} câu</span> <button class="btn o sm" data-act="go" data-v="${fresh&&S.user.role!=='admin'?'course':S.user.role==='admin'?'live':'hist'}">${fresh&&S.user.role!=='admin'?'Quay lại bài ôn tập':'Quay lại'}</button></div><div class="card"><table><tr><th>Câu</th><th>Bạn chọn</th><th>Đáp án</th><th></th></tr>${rows}</table></div>${(s.cz||[]).map((q,i)=>`<div class="card"><b>Phần IV, câu ${i+1}</b>${czBox(q,(K.IV||{})[i],'r',true)}${q.exp?`<p class="mu">${esc(q.exp)}</p>`:''}</div>`).join('')}<div id="expw"></div>`;
+  DB.get('sheets',A.sheetId).then(x=>{const w=$('#expw');if(!w||A.status!=='done'||!x||!(x.expId||x.expUrl))return;w.innerHTML='<h2>Giải thích đề thi</h2><div class="card pdfbox" id="exppdf" style="height:75vh;overflow:auto"></div>';showPdf($('#exppdf'),{pdfUrl:x.expUrl,pdfId:x.expId,pdfN:x.expN})});
 }
 
 /* ---- Giao diện web ---- */
@@ -2188,6 +2204,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rs-info{flex:1;min-width:150px;display:flex;flex-direction:column}
 .rs-tag{color:var(--c);border:1px solid var(--c);border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
 </style>`);
+/* ===== Gói học ở trang chủ học viên ===== */
+const _home4=VIEWS.home;
+VIEWS.home=async function(){
+  await _home4.apply(this,arguments);
+  if(isStaff(S.user))return;
+  const L=await landing();if(S.v!=='home'||$('#homeplans'))return;S.L=L;
+  $('#main').insertAdjacentHTML('beforeend',`<div id="homeplans" style="margin-top:26px"><h2>Các gói học</h2>${LH(L)}</div>`);
+};
 boot();
 </script>
 </body>
