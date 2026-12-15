@@ -848,7 +848,7 @@ function shell(){
   if(!adm&&!sub)loadEnr().then(()=>{S.nOff&&S.nOff();S.nOff=DB.watch('notices',l=>{S.nl=l;updBadge(l)})});
   go(adm?'home':sub?'live':'home');fab();kxChatStaff();kxMedalCheck();const pc=sessionStorage.getItem('edp_pcode');if(pc){sessionStorage.removeItem('edp_pcode');if(adm||sub)toast('Tài khoản quản trị không dùng mã kích hoạt');else redeem(pc).then(()=>go('my'))}
 }
-const showErr=e=>{const c=String(e&&(e.code||e.message)||'lỗi không rõ');if($('#main'))$('#main').innerHTML=`<div class="card bad"><h3>Không tải được trang này</h3><p>Chi tiết: <code>${esc(c)}</code></p>${/permission|insufficient/i.test(c)?'<p>Firestore Rules đang chặn việc đọc hoặc ghi dữ liệu. Hãy vào Cài đặt, mục <b>Firestore Rules</b> để sao chép bộ Rules đầy đủ (gồm cả <code>docs</code> và <code>docfiles</code> của tab Tài liệu), dán vào Firebase Console, bấm Publish rồi tải lại trang.</p>':''}</div>`};
+const showErr=e=>{const c=String(e&&(e.code||e.message)||'lỗi không rõ');if($('#main'))$('#main').innerHTML=`<div class="card bad"><h3>Không tải được trang này</h3><p>Chi tiết: <code>${esc(c)}</code></p>${/permission|insufficient/i.test(c)?'<p>Gmail đang đăng nhập: <b>'+esc((KXA&&KXA.auth.currentUser&&KXA.auth.currentUser.email)||'chưa đăng nhập')+'</b>. Gmail này phải trùng đúng Gmail trong Rules (phần <code>request.auth.token.email.lower() in [...]</code>). Firestore Rules đang chặn việc đọc hoặc ghi dữ liệu. Hãy vào Cài đặt, mục <b>Firestore Rules</b> để sao chép bộ Rules đầy đủ (gồm cả <code>docs</code> và <code>docfiles</code> của tab Tài liệu), dán vào Firebase Console, bấm Publish rồi tải lại trang.</p>':''}</div>`};
 addEventListener('unhandledrejection',e=>toast('Lỗi: '+String(e.reason&&(e.reason.code||e.reason.message)||e.reason)));
 function go(v){
   if(S.user&&!isStaff(S.user)&&(v==='my'||v==='cat'))v='kho';
@@ -997,11 +997,13 @@ ACT.cedit=d=>{const c=CC[d.i],e=$('#cf').elements;e.cid.value=c.id;e.name.value=
 ACT.creset=()=>{$('#cf').reset();$('#cf').elements.cid.value='';$('#csub').textContent='Tạo bài ôn tập'};
 FORM.course=async(f,d)=>{const old=d.cid&&CC[d.cid],id=d.cid||uid();let img=old&&old.img||'';if(d.img&&d.img.size){try{img=await resizeImg(d.img)}catch(e){return toast('Không đọc được ảnh')}}await DB.put('courses',id,{...(old||{}),name:d.name.trim(),desc:d.desc.trim(),img,n1:+d.n1,n2:+d.n2,n3:+d.n3,mins:+d.mins,shufo:!!d.shufo});toast(old?'Đã cập nhật':'Đã tạo bài ôn tập');go('courses')};
 
+/* >>> ĐIỀN GMAIL ADMIN Ở ĐÂY (viết thường, có thể nhiều Gmail). Rules trong Cài đặt sẽ tự lấy đúng Gmail này. <<< */
+const ADMIN_EMAILS=['tampdk10bpascal@gmail.com'];
 const RULES=`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null && request.auth.token.email_verified == true; }
-    function admin() { return signed() && request.auth.token.email in ['EMAIL_ADMIN@gmail.com']; }
+    function admin() { return signed() && request.auth.token.email.lower() in [${ADMIN_EMAILS.map(e=>"'"+e.toLowerCase()+"'").join(', ')}]; }
     function sub() { return signed() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'sub'; }
     match /{coll}/{id} {
       allow read, write: if admin();
@@ -2236,7 +2238,6 @@ VIEWS.home=async function(){
   $('#main').insertAdjacentHTML('beforeend',`<div id="homeplans" style="margin-top:26px"><h2>Các gói học</h2>${LH(L)}</div>`);
 };
 /* ===== Đăng nhập bằng Google ===== */
-const ADMIN_EMAILS=['EMAIL_ADMIN@gmail.com'];
 async function kxSignIn(g){
   try{
     const email=g.email.toLowerCase(),adm=ADMIN_EMAILS.includes(email);
