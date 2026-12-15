@@ -672,7 +672,7 @@ const LS={
 let KXA=null;
 async function fsInit(cfg){
   const V='10.12.2',[a,f,au]=await Promise.all(['app','firestore','auth'].map(n=>import(`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`)));
-  const app=a.initializeApp(cfg),db=f.getFirestore(app);KXA={au,auth:au.getAuth(app)};const L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  const app=a.initializeApp(/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)?{...cfg,authDomain:location.hostname}:cfg),db=f.getFirestore(app);KXA={au,auth:au.getAuth(app)};const L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   /* Bộ nhớ đệm: mỗi bảng chỉ tải 1 lần, sau đó Firestore tự đẩy phần thay đổi */
   const C={},live=c=>{if(!C[c]){const e=C[c]={};e.p=new Promise((ok,no)=>f.onSnapshot(f.collection(db,c),{includeMetadataChanges:true},s=>{e.s=s;if(!s.metadata.fromCache)ok()},x=>{delete C[c];no(x)}))}return C[c].p.then(()=>C[c].s)};
   return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>['docfiles','pdfs'].includes(c)?L(await f.getDocs(f.collection(db,c))):L(await live(c)),put:(c,id,o)=>{if(c!=='enroll'||!o.codeId)return f.setDoc(f.doc(db,c,id),{...o,id});const w=f.writeBatch(db);w.set(f.doc(db,c,id),{...o,id});w.update(f.doc(db,'codes',o.codeId),{usedBy:o.user,usedAt:Date.now()});return w.commit()},del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
@@ -1000,6 +1000,8 @@ ACT.creset=()=>{$('#cf').reset();$('#cf').elements.cid.value='';$('#csub').textC
 FORM.course=async(f,d)=>{const old=d.cid&&CC[d.cid],id=d.cid||uid();let img=old&&old.img||'';if(d.img&&d.img.size){try{img=await resizeImg(d.img)}catch(e){return toast('Không đọc được ảnh')}}await DB.put('courses',id,{...(old||{}),name:d.name.trim(),desc:d.desc.trim(),img,n1:+d.n1,n2:+d.n2,n3:+d.n3,mins:+d.mins,shufo:!!d.shufo});toast(old?'Đã cập nhật':'Đã tạo bài ôn tập');go('courses')};
 
 /* >>> ĐIỀN GMAIL ADMIN Ở ĐÂY (viết thường, có thể nhiều Gmail). Rules trong Cài đặt sẽ tự lấy đúng Gmail này. <<< */
+/* >>> DÁN "Web client ID" CỦA GOOGLE VÀO ĐÂY để đăng nhập được trên điện thoại (xem hướng dẫn). Để trống thì dùng cách cũ. <<< */
+const GOOGLE_CLIENT_ID='';
 const ADMIN_EMAILS=['EMAIL_ADMIN@gmail.com'];
 const RULES=`rules_version = '2';
 service cloud.firestore {
@@ -2251,8 +2253,23 @@ async function kxSignIn(g){
 }
 loginView=async function(msg){
   document.body.classList.remove('nocopy');
-  document.body.innerHTML=`<div class="login"><div class="card" style="text-align:center"><div class="brand">Kinetix <span>Edu</span></div><p class="mu">Đăng nhập để học. Mỗi môn cần mã kích hoạt.</p>${msg?`<p>${esc(msg)}</p>`:''}<button class="btn" data-act="glogin">Đăng nhập bằng Google</button></div></div>`;
+  document.body.innerHTML=`<div class="login"><div class="card" style="text-align:center"><div class="brand">Kinetix <span>Edu</span></div><p class="mu">Đăng nhập để học. Mỗi môn cần mã kích hoạt.</p>${msg?`<p>${esc(msg)}</p>`:''}${GOOGLE_CLIENT_ID?'<div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>':'<button class="btn" data-act="glogin">Đăng nhập bằng Google</button>'}</div></div>`;
+  if(GOOGLE_CLIENT_ID)kxGis();
 };
+/* Đăng nhập bằng Google Identity Services: chạy ổn định trên điện thoại */
+function kxGis(){
+  const go=()=>{
+    const g=window.google&&google.accounts&&google.accounts.id,el=document.getElementById('gbtn');if(!g||!el)return;
+    g.initialize({client_id:GOOGLE_CLIENT_ID,ux_mode:'popup',callback:async r=>{
+      try{const u=await KXA.au.signInWithCredential(KXA.auth,KXA.au.GoogleAuthProvider.credential(r.credential));await kxSignIn(u.user)}
+      catch(e){loginView('Đăng nhập chưa thành công ('+(e.code||e.message)+'). Hãy thử lại hoặc mở web bằng Chrome/Safari.')}
+    }});
+    g.renderButton(el,{theme:'filled_blue',size:'large',text:'signin_with',locale:'vi',width:Math.min(280,el.clientWidth||280)});
+  };
+  if(window.google&&google.accounts)return go();
+  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=go;
+  sc.onerror=()=>loginView('Không tải được dịch vụ đăng nhập của Google. Hãy kiểm tra mạng và thử lại.');document.head.appendChild(sc);
+}
 const kxInApp=/FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|MicroMessenger|TikTok|; wv\)|GSA\//i.test(navigator.userAgent);
 ACT.glogin=async()=>{
   if(!KXA)return loginView('Chưa kết nối được máy chủ, hãy tải lại trang.');
