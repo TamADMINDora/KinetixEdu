@@ -669,12 +669,13 @@ const LS={
   async del(c,id){const m=JSON.parse(localStorage.getItem('edp_'+c)||'{}');delete m[id];localStorage.setItem('edp_'+c,JSON.stringify(m))},
   watch(c,cb){const f=()=>LS.list(c).then(cb);f();const t=setInterval(f,2000);return()=>clearInterval(t)}
 };
+let KXA=null;
 async function fsInit(cfg){
-  const V='10.12.2',[a,f]=await Promise.all(['app','firestore'].map(n=>import(`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`)));
-  const db=f.getFirestore(a.initializeApp(cfg)),L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  const V='10.12.2',[a,f,au]=await Promise.all(['app','firestore','auth'].map(n=>import(`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`)));
+  const app=a.initializeApp(cfg),db=f.getFirestore(app);KXA={au,auth:au.getAuth(app)};const L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   /* Bộ nhớ đệm: mỗi bảng chỉ tải 1 lần, sau đó Firestore tự đẩy phần thay đổi */
   const C={},live=c=>{if(!C[c]){const e=C[c]={};e.p=new Promise((ok,no)=>f.onSnapshot(f.collection(db,c),{includeMetadataChanges:true},s=>{e.s=s;if(!s.metadata.fromCache)ok()},x=>{delete C[c];no(x)}))}return C[c].p.then(()=>C[c].s)};
-  return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>['docfiles','pdfs'].includes(c)?L(await f.getDocs(f.collection(db,c))):L(await live(c)),put:(c,id,o)=>f.setDoc(f.doc(db,c,id),{...o,id}),del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
+  return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>['docfiles','pdfs'].includes(c)?L(await f.getDocs(f.collection(db,c))):L(await live(c)),put:(c,id,o)=>{if(c!=='enroll'||!o.codeId)return f.setDoc(f.doc(db,c,id),{...o,id});const w=f.writeBatch(db);w.set(f.doc(db,c,id),{...o,id});w.update(f.doc(db,'codes',o.codeId),{usedBy:o.user,usedAt:Date.now()});return w.commit()},del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
 }
 let DB=LS,MODE='Lưu cục bộ trong trình duyệt',PID='';
 /* Dán cấu hình Firebase (dạng JSON) thay cho null để MỌI người mở web đều tự liên kết cloud. Lấy sẵn dòng này trong Cài đặt. */
@@ -703,10 +704,15 @@ async function boot(){
   theme(localStorage.getItem('edp_theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
   {const q=new URLSearchParams(location.search).get('code');if(q){sessionStorage.setItem('edp_pcode',q.trim().toUpperCase());try{history.replaceState(null,'',location.pathname)}catch(e){}}}
   const cfg=localStorage.getItem('edp_fbcfg')||(EMBEDDED_CFG&&JSON.stringify(EMBEDDED_CFG));
-  if(cfg){try{const c=JSON.parse(cfg),d=await fsInit(c);await Promise.race([d.list('users'),new Promise((_,r)=>setTimeout(()=>r(new Error('quá thời gian chờ')),8000))]);DB=d;PID=c.projectId;MODE='Firebase Cloud Firestore'}catch(e){toast('Không liên kết được cloud ('+(e.code||e.message)+'), đang dùng chế độ cục bộ')}}
+  if(cfg){try{const c=JSON.parse(cfg),d=await fsInit(c);await Promise.race([d.get('settings','site'),new Promise((_,r)=>setTimeout(()=>r(new Error('quá thời gian chờ')),8000))]);DB=d;PID=c.projectId;MODE='Firebase Cloud Firestore'}catch(e){toast('Không liên kết được cloud ('+(e.code||e.message)+'), đang dùng chế độ cục bộ')}}
   DB=kxLimit(DB);
   {const[st,ai]=await Promise.all(['site','ai'].map(k=>DB.get('settings',k).catch(()=>null)));SITE=st||{};applySite();AICFG=ai||{}}
-  const me=sessionStorage.getItem('edp_sess');
+  if(!KXA)return loginView('Chưa kết nối được máy chủ, hãy tải lại trang.');
+  await KXA.auth.authStateReady();
+  const gu=KXA.auth.currentUser,me=sessionStorage.getItem('edp_sess');
+  if(gu&&me!==gu.uid)return kxSignIn(gu);
+  if(!gu)return loginView();
+  AICFG=(await DB.get('settings','ai').catch(()=>null))||{};
   if(me){const u=(await DB.list('users')).find(x=>x.id===me);if(u){S.user=u;
     if(!isStaff(u)){S.sid=sessionStorage.getItem('edp_sid');let bad=!S.sid;try{const rr=await kxDevEnsure(u);if(!rr.ok)bad=true;else{const sk=u.id+'_'+(rr.type||kxDevType()),d=await DB.get('sessions',sk);if(d&&d.sid!==S.sid)bad=true;else if(!d&&!rr.err)await DB.put('sessions',sk,{user:u.id,sid:S.sid,type:rr.type,ip:await getIP(),ua:navigator.userAgent.slice(0,160),at:Date.now()})}}catch(e){}
       if(bad){S.user=null;sessionStorage.removeItem('edp_sess');return loginView('Tài khoản này đang được dùng ở thiết bị khác hoặc phiên đã hết hạn. Hãy đăng nhập lại.')}}
@@ -994,8 +1000,25 @@ FORM.course=async(f,d)=>{const old=d.cid&&CC[d.cid],id=d.cid||uid();let img=old&
 const RULES=`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{coll}/{doc} {
-      allow read, write: if coll in ['users','courses','lessons','questions','attempts','settings','enroll','sheets','pdfs','codes','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs','devices','orders'];
+    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function admin() { return signed() && request.auth.token.email in ['tampdk10bpascal@gmail.com']; }
+    function sub() { return signed() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'sub'; }
+    match /{coll}/{id} {
+      allow read, write: if admin();
+      allow read: if coll == 'courses' || (coll == 'settings' && id in ['site','landing']);
+      allow read: if signed() && coll in ['settings','users','lessons','questions','attempts','enroll','sheets','pdfs','sessions','notices','logins','docs','docfiles','medals','chats','chatmsgs','devices'];
+      allow write: if signed() && coll in ['attempts','sessions','logins','medals','chats','chatmsgs','devices'];
+      allow write: if coll == 'notices' && sub();
+      allow create: if signed() && coll == 'orders' && request.resource.data.user == request.auth.uid;
+      allow create: if signed() && coll == 'users' && id == request.auth.uid && request.resource.data.role == 'student' && request.resource.data.tier == 'free';
+      allow update: if signed() && coll == 'users' && id == request.auth.uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role','tier','tierExp','email']);
+      allow get: if signed() && coll == 'codes';
+      allow update: if signed() && coll == 'codes' && resource.data.usedBy == '' && request.resource.data.usedBy == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt']);
+      allow create, update: if signed() && coll == 'enroll' && request.resource.data.user == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.courseId
+        && get(/databases/$(database)/documents/codes/$(request.resource.data.codeId)).data.usedBy == ''
+        && get(/databases/$(database)/documents/codes/$(request.resource.data.codeId)).data.courseId == request.resource.data.courseId
+        && getAfter(/databases/$(database)/documents/codes/$(request.resource.data.codeId)).data.usedBy == request.auth.uid;
     }
   }
 }`;
@@ -1012,16 +1035,16 @@ VIEWS.codes=async()=>{
 };
 FORM.code=async(f,d)=>{for(let i=0;i<Math.min(100,+d.qty||1);i++){const id=genCode();await DB.put('codes',id,{courseId:d.c,exp:d.exp,bound:d.bound.trim().toLowerCase(),usedBy:'',usedAt:0,at:Date.now()+i})}toast('Đã tạo mã');go('codes')};
 async function redeem(raw,cid){
-  const id=raw.trim().toUpperCase(),k=(await DB.list('codes')).find(x=>x.id===id);
+  const id=raw.trim().toUpperCase(),k=id&&!id.includes('/')?await DB.get('codes',id):null;
   if(!k)return toast('Mã không tồn tại');
   if(cid&&k.courseId!==cid)return toast('Mã này không thuộc bài ôn tập này');
   if(k.usedBy)return toast('Mã này đã được sử dụng');
   if(k.exp&&new Date(k.exp+'T23:59:59')<Date.now())return toast('Mã đã hết hạn');
-  if(k.bound&&k.bound!==S.user.id)return toast('Mã này được cấp cho tài khoản khác');
+  if(k.bound&&k.bound!==S.user.id&&k.bound!==S.user.email)return toast('Mã này được cấp cho tài khoản khác');
   const eid=S.user.id+'_'+k.courseId;
   if((await DB.list('enroll')).some(e=>e.id===eid))return toast('Bạn đã có bài ôn tập này');
-  await DB.put('enroll',eid,{user:S.user.id,courseId:k.courseId,at:Date.now()});
-  await DB.put('codes',id,{...k,usedBy:S.user.id,usedAt:Date.now()});toast('Kích hoạt thành công');await loadEnr();return true;
+  await DB.put('enroll',eid,{user:S.user.id,courseId:k.courseId,at:Date.now(),codeId:id});
+  if(!KXA)await DB.put('codes',id,{...k,usedBy:S.user.id,usedAt:Date.now()});toast('Kích hoạt thành công');await loadEnr();return true;
 }
 FORM.redeem=async(f,d)=>{if(await redeem(d.code))go('my')};
 
@@ -2212,6 +2235,29 @@ VIEWS.home=async function(){
   const L=await landing();if(S.v!=='home'||$('#homeplans'))return;S.L=L;
   $('#main').insertAdjacentHTML('beforeend',`<div id="homeplans" style="margin-top:26px"><h2>Các gói học</h2>${LH(L)}</div>`);
 };
+/* ===== Đăng nhập bằng Google ===== */
+const ADMIN_EMAILS=['tampdk10bpascal@gmail.com'];
+async function kxSignIn(g){
+  try{
+    const email=g.email.toLowerCase(),adm=ADMIN_EMAILS.includes(email);
+    let u=await DB.get('users',g.uid);
+    if(!u||(adm&&u.role!=='admin')){u={...(u||{tier:'free'}),id:g.uid,email,name:(u&&u.name)||g.displayName||email,role:adm?'admin':'student'};await DB.put('users',g.uid,u)}
+    AICFG=(await DB.get('settings','ai').catch(()=>null))||{};
+    await enter(u);
+  }catch(e){toast('Không đăng nhập được: '+(e.code||e.message))}
+}
+loginView=async function(msg){
+  document.body.classList.remove('nocopy');
+  document.body.innerHTML=`<div class="login"><div class="card" style="text-align:center"><div class="brand">Kinetix <span>Edu</span></div><p class="mu">Đăng nhập để học. Mỗi môn cần mã kích hoạt.</p>${msg?`<p>${esc(msg)}</p>`:''}<button class="btn" data-act="glogin">Đăng nhập bằng Google</button></div></div>`;
+};
+ACT.glogin=async()=>{
+  if(!KXA)return toast('Chưa kết nối được máy chủ');
+  try{const r=await KXA.au.signInWithPopup(KXA.auth,new KXA.au.GoogleAuthProvider());await kxSignIn(r.user)}
+  catch(e){toast('Đăng nhập chưa thành công: '+(e.code||e.message))}
+};
+const _outG=ACT.out;
+ACT.out=async m=>{if(KXA)await KXA.au.signOut(KXA.auth);return _outG(m)};
+document.head.insertAdjacentHTML('beforeend','<style>form[data-f=pw],form[data-f=user]{display:none}</style>');
 boot();
 </script>
 </body>
