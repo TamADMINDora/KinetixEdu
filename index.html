@@ -1001,7 +1001,7 @@ const RULES=`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null && request.auth.token.email_verified == true; }
-    function admin() { return signed() && request.auth.token.email in ['tampdk10bpascal@gmail.com']; }
+    function admin() { return signed() && request.auth.token.email in ['EMAIL_ADMIN@gmail.com']; }
     function sub() { return signed() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'sub'; }
     match /{coll}/{id} {
       allow read, write: if admin();
@@ -2236,7 +2236,7 @@ VIEWS.home=async function(){
   $('#main').insertAdjacentHTML('beforeend',`<div id="homeplans" style="margin-top:26px"><h2>Các gói học</h2>${LH(L)}</div>`);
 };
 /* ===== Đăng nhập bằng Google ===== */
-const ADMIN_EMAILS=['tampdk10bpascal@gmail.com'];
+const ADMIN_EMAILS=['EMAIL_ADMIN@gmail.com'];
 async function kxSignIn(g){
   try{
     const email=g.email.toLowerCase(),adm=ADMIN_EMAILS.includes(email);
@@ -2258,6 +2258,23 @@ ACT.glogin=async()=>{
 const _outG=ACT.out;
 ACT.out=async m=>{if(KXA)await KXA.au.signOut(KXA.auth);return _outG(m)};
 document.head.insertAdjacentHTML('beforeend','<style>form[data-f=pw],form[data-f=user]{display:none}</style>');
+/* ===== Dọn tài khoản cũ (đăng nhập bằng mật khẩu) ===== */
+const _users5=VIEWS.users;
+VIEWS.users=async function(){
+  await _users5.apply(this,arguments);
+  if(S.v!=='users'||S.user.role!=='admin')return;
+  const old=(await DB.list('users')).filter(u=>u.hash&&u.id!==S.user.id);if(!old.length||S.v!=='users')return;
+  $('#main').insertAdjacentHTML('afterbegin',`<div class="card"><h3>Tài khoản cũ dùng mật khẩu: ${old.length}</h3><p class="mu sm">Các tài khoản này không còn đăng nhập được. Bạn có thể xóa từng tài khoản trong bảng, hoặc xóa tất cả cùng lúc.</p><button class="btn r sm" data-act="delold">Xóa tất cả ${old.length} tài khoản cũ</button></div>`);
+};
+ACT.delold=async()=>{
+  const old=(await DB.list('users')).filter(u=>u.hash&&u.id!==S.user.id);
+  if(!old.length||!confirm('Xóa '+old.length+' tài khoản cũ? Không thể hoàn tác.'))return;
+  let ok=0,err='';
+  for(const u of old){try{await DB.del('users',u.id);ok++}catch(e){err=err||(e.code||e.message)}}
+  toast(err?`Đã xóa ${ok}/${old.length}. Lỗi: ${err}`:`Đã xóa ${ok} tài khoản cũ`);
+  if(err==='permission-denied')alert('Firebase từ chối xóa. Gmail đăng nhập hiện tại chưa khớp Gmail admin trong Rules. Hãy kiểm tra dòng "request.auth.token.email in [...]" trong Rules và ADMIN_EMAILS trong index.html, sau đó Publish lại và tải lại trang.');
+  go('users');
+};
 boot();
 </script>
 </body>
