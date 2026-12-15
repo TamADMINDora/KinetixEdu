@@ -998,7 +998,7 @@ ACT.creset=()=>{$('#cf').reset();$('#cf').elements.cid.value='';$('#csub').textC
 FORM.course=async(f,d)=>{const old=d.cid&&CC[d.cid],id=d.cid||uid();let img=old&&old.img||'';if(d.img&&d.img.size){try{img=await resizeImg(d.img)}catch(e){return toast('Không đọc được ảnh')}}await DB.put('courses',id,{...(old||{}),name:d.name.trim(),desc:d.desc.trim(),img,n1:+d.n1,n2:+d.n2,n3:+d.n3,mins:+d.mins,shufo:!!d.shufo});toast(old?'Đã cập nhật':'Đã tạo bài ôn tập');go('courses')};
 
 /* >>> ĐIỀN GMAIL ADMIN Ở ĐÂY (viết thường, có thể nhiều Gmail). Rules trong Cài đặt sẽ tự lấy đúng Gmail này. <<< */
-const ADMIN_EMAILS=['tampdk10bpascal@gmail.com'];
+const ADMIN_EMAILS=['EMAIL_ADMIN@gmail.com'];
 const RULES=`rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -2000,7 +2000,7 @@ VIEWS.users=async()=>{
   tb.querySelectorAll('tr').forEach((tr,i)=>{
     const c3=tr.children[3];if(!c3)return;
     if(i===0){c3.insertAdjacentHTML('afterend','<th>Thiết bị đã đăng ký</th>');return}
-    const id=tr.children[1].textContent.trim();
+    const id=tr.children[1].dataset.uid||tr.children[1].textContent.trim();
     if(!c3.querySelector('select')){c3.insertAdjacentHTML('afterend','<td class="mu">–</td>');return}
     const d=by[id]||{},one=(t,ic)=>d[t]?`<div class="sm" style="margin:2px 0">${ic} ${esc(d[t].os)} · ${esc(d[t].br)} <span class="mu">· đăng ký ${fm(d[t].at)} · dùng ${fm(d[t].last)}</span> <button class="btn r sm" data-act="devrm" data-u="${esc(id)}" data-s="${t}">Gỡ</button></div>`:`<div class="mu sm" style="margin:2px 0">${ic} chưa đăng ký ${KXDN[t]}</div>`;
     c3.insertAdjacentHTML('afterend',`<td style="min-width:240px">${one('pc','🖥')}${one('mb','📱')}${d.pc||d.mb?`<button class="btn o sm" style="margin-top:4px" data-act="devrm" data-u="${esc(id)}" data-s="all">Gỡ tất cả</button>`:''}</td>`)
@@ -2276,6 +2276,23 @@ ACT.delold=async()=>{
   if(err==='permission-denied')alert('Firebase từ chối xóa. Gmail đăng nhập hiện tại chưa khớp Gmail admin trong Rules. Hãy kiểm tra dòng "request.auth.token.email in [...]" trong Rules và ADMIN_EMAILS trong index.html, sau đó Publish lại và tải lại trang.');
   go('users');
 };
+/* ===== Hiển thị Gmail thay cho dãy ký tự trong các bảng ===== */
+{
+  let busy=false;
+  const run=async()=>{
+    if(busy)return;busy=true;
+    try{
+      const em={};(await DB.list('users')).forEach(u=>{if(u.email)em[u.id]=u.email});
+      document.querySelectorAll('#main td,#main th+td').forEach(td=>{
+        if(td.children.length||td.dataset.uid)return;
+        const t=td.textContent.trim(),m=em[t];
+        if(m){td.dataset.uid=t;td.title=t;td.textContent=m}
+      });
+    }catch(e){}
+    busy=false;
+  };
+  let tm;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(run,60)}).observe(document.body,{childList:true,subtree:true});
+}
 boot();
 </script>
 </body>
