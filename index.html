@@ -708,10 +708,12 @@ async function boot(){
   DB=kxLimit(DB);
   {const[st,ai]=await Promise.all(['site','ai'].map(k=>DB.get('settings',k).catch(()=>null)));SITE=st||{};applySite();AICFG=ai||{}}
   if(!KXA)return loginView('Chưa kết nối được máy chủ, hãy tải lại trang.');
+  let rerr='';
+  try{await KXA.au.getRedirectResult(KXA.auth)}catch(e){rerr='Đăng nhập chưa thành công ('+(e.code||e.message)+'). Hãy thử lại hoặc mở web bằng Chrome/Safari.'}
   await KXA.auth.authStateReady();
   const gu=KXA.auth.currentUser,me=sessionStorage.getItem('edp_sess');
   if(gu&&me!==gu.uid)return kxSignIn(gu);
-  if(!gu)return loginView();
+  if(!gu)return loginView(rerr);
   AICFG=(await DB.get('settings','ai').catch(()=>null))||{};
   if(me){const u=(await DB.list('users')).find(x=>x.id===me);if(u){S.user=u;
     if(!isStaff(u)){S.sid=sessionStorage.getItem('edp_sid');let bad=!S.sid;try{const rr=await kxDevEnsure(u);if(!rr.ok)bad=true;else{const sk=u.id+'_'+(rr.type||kxDevType()),d=await DB.get('sessions',sk);if(d&&d.sid!==S.sid)bad=true;else if(!d&&!rr.err)await DB.put('sessions',sk,{user:u.id,sid:S.sid,type:rr.type,ip:await getIP(),ua:navigator.userAgent.slice(0,160),at:Date.now()})}}catch(e){}
@@ -2245,16 +2247,25 @@ async function kxSignIn(g){
     if(!u||(adm&&u.role!=='admin')){u={...(u||{tier:'free'}),id:g.uid,email,name:(u&&u.name)||g.displayName||email,role:adm?'admin':'student'};await DB.put('users',g.uid,u)}
     AICFG=(await DB.get('settings','ai').catch(()=>null))||{};
     await enter(u);
-  }catch(e){toast('Không đăng nhập được: '+(e.code||e.message))}
+  }catch(e){loginView('Không đăng nhập được: '+(e.code||e.message))}
 }
 loginView=async function(msg){
   document.body.classList.remove('nocopy');
   document.body.innerHTML=`<div class="login"><div class="card" style="text-align:center"><div class="brand">Kinetix <span>Edu</span></div><p class="mu">Đăng nhập để học. Mỗi môn cần mã kích hoạt.</p>${msg?`<p>${esc(msg)}</p>`:''}<button class="btn" data-act="glogin">Đăng nhập bằng Google</button></div></div>`;
 };
+const kxInApp=/FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|MicroMessenger|TikTok|; wv\)|GSA\//i.test(navigator.userAgent);
 ACT.glogin=async()=>{
-  if(!KXA)return toast('Chưa kết nối được máy chủ');
-  try{const r=await KXA.au.signInWithPopup(KXA.auth,new KXA.au.GoogleAuthProvider());await kxSignIn(r.user)}
-  catch(e){toast('Đăng nhập chưa thành công: '+(e.code||e.message))}
+  if(!KXA)return loginView('Chưa kết nối được máy chủ, hãy tải lại trang.');
+  if(kxInApp)return loginView('Bạn đang mở web trong ứng dụng khác (Zalo, Facebook, Messenger...). Google không cho đăng nhập ở đây. Hãy bấm dấu ⋮ hoặc "Mở bằng trình duyệt" để mở bằng Chrome hoặc Safari rồi đăng nhập lại.');
+  const b=document.querySelector('[data-act=glogin]');if(b){b.disabled=true;b.textContent='Đang đăng nhập...'}
+  const pr=new KXA.au.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
+  try{const r=await KXA.au.signInWithPopup(KXA.auth,pr);await kxSignIn(r.user)}
+  catch(e){
+    if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/web-storage-unsupported'].includes(e.code)){
+      try{return await KXA.au.signInWithRedirect(KXA.auth,pr)}catch(e2){e=e2}
+    }
+    loginView(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request'?'Bạn chưa hoàn tất đăng nhập. Hãy thử lại.':'Đăng nhập chưa thành công ('+(e.code||e.message)+'). Hãy thử lại hoặc mở web bằng Chrome/Safari.');
+  }
 };
 const _outG=ACT.out;
 ACT.out=async m=>{if(KXA)await KXA.au.signOut(KXA.auth);return _outG(m)};
