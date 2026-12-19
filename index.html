@@ -899,11 +899,37 @@ VIEWS.home=async()=>{
 const resizeImg=f=>new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{const i=new Image();i.onerror=no;i.onload=()=>{const W=640,H=360,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),k=Math.max(W/i.width,H/i.height),w=i.width*k,h=i.height*k;x.drawImage(i,(W-w)/2,(H-h)/2,w,h);ok(c.toDataURL('image/jpeg',.78))};i.src=r.result};r.readAsDataURL(f)});
 const cover=c=>{if(c.img)return`<img loading="lazy" decoding="async" src="${esc(c.img)}" alt="">`;let h=0;for(const ch of c.name)h=(h*31+ch.charCodeAt(0))>>>0;const C=['#10B981','#0284C7','#F59E0B'],a=C[h%3],b=C[((h>>3)%3==h%3)?(h%3+1)%3:(h>>3)%3],ini=c.name.trim().split(/\s+/).slice(-2).map(w=>w[0]).join('').toUpperCase(),cx=100+h%400,cy=60+h%240;
 return`<svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${h}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="640" height="360" fill="url(#g${h})"/>${[40,80,120,160,200,240].map(r=>`<ellipse cx="${cx}" cy="${cy}" rx="${r*1.6}" ry="${r}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2"/>`).join('')}<text x="40" y="320" font-family="JetBrains Mono,monospace" font-size="64" font-weight="600" fill="#fff" fill-opacity=".9">${esc(ini)}</text></svg>`};
-const courseCard=(c,mode)=>`<div class="cc"><div class="im">${cover(c)}</div><div class="bd"><h3>${esc(c.name)}</h3><div class="mu sm">${esc(c.desc)}</div>${mode==='adm'?`<div class="mono mu sm">${LN[c.id]?LN[c.id]+' bài học':'Đề '+(c.n1+c.n2+c.n3)+' câu, '+c.mins+' phút'}</div>`:''}${
+const courseCard0=(c,mode)=>`<div class="cc"><div class="im">${cover(c)}</div><div class="bd"><h3>${esc(c.name)}</h3><div class="mu sm">${esc(c.desc)}</div>${mode==='adm'?`<div class="mono mu sm">${LN[c.id]?LN[c.id]+' bài học':'Đề '+(c.n1+c.n2+c.n3)+' câu, '+c.mins+' phút'}</div>`:''}${
   mode==='join'?`<form class="jf" data-f="catjoin" data-c="${c.id}"><input name="code" required placeholder="Nhập mã kích hoạt" class="mono" aria-label="Mã kích hoạt"><button class="btn">Tham gia</button></form>`
   :mode==='in'?`<div><span class="tag g">Đã tham gia</span> <button class="btn b sm" data-act="enter" data-c="${c.id}">Vào học</button></div>`
   :mode==='guest'?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn o" data-act="pubcourse" data-c="${c.id}">Xem chi tiết</button><button class="btn" data-act="gologin">Đăng nhập để học</button></div>`
   :`<span class="mu sm">Xem trước giao diện học viên</span>`}</div></div>`;
+let KCD={ch:{},nq:{},exp:{}};
+const kcCode=n=>(String(n).trim().split(/\s+/).map(w=>w[0]).join('').slice(0,4)).toLocaleUpperCase('vi');
+const kcHue=n=>{let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;return h%360};
+const courseCard=(c,mode)=>{
+  if(mode!=='in'&&mode!=='join')return courseCard0(c,mode);
+  const ch=KCD.ch[c.id]||[],nq=KCD.nq[c.id]||0,exp=KCD.exp[c.id],left=exp?Math.max(0,Math.ceil((exp-Date.now())/864e5)):0,
+    third=mode==='join'?'Cần mã kích hoạt':exp?`Còn ${left} ngày`:'Không giới hạn',
+    act=mode==='join'?`<form class="jf" data-f="catjoin" data-c="${c.id}"><input name="code" required placeholder="Nhập mã kích hoạt" class="mono" aria-label="Mã kích hoạt"><button class="btn">Tham gia</button></form>`
+      :`<div class="kc-act"><button class="btn" data-act="enter" data-c="${c.id}">Vào học</button><button class="kc-lk" data-act="kprac" data-c="${c.id}">Luyện tập</button></div>`;
+  return`<div class="kc" data-c="${c.id}" style="--h:${kcHue(c.name)}"><button class="kc-pl" data-act="kctog" data-c="${c.id}" aria-label="Xem chương" aria-expanded="false"><i></i></button>
+  <div class="kc-st"><div class="kc-im a">${cover(c)}</div><div class="kc-im b">${cover(c)}</div><div class="kc-im m">${cover(c)}</div>
+  <div class="kc-lb"><div><small>HÀNH TRÌNH TRI THỨC</small><b>${esc(c.name)}</b></div><svg viewBox="0 0 48 48" width="46" height="46" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 42V6M12 8c8-4 12 4 22 0v18c-10 4-14-4-22 0"/></svg></div></div>
+  <div class="kc-hd"><h3>${esc(c.name)}</h3><span class="kc-cd">${esc(c.code||kcCode(c.name))}</span></div>
+  <p class="kc-ds">${esc(c.desc||'')}</p><i class="kc-rl"></i>
+  <div class="kc-mt"><span>${ch.length} chương</span><span>${nq} câu hỏi</span><span>${third}</span></div>${act}
+  <div class="kc-ch"><ol>${ch.map((n,i)=>`<li style="--i:${i}"><b>${i+1}</b><span>${esc(n)}</span></li>`).join('')||'<li class="mu">Chưa có chương nào</li>'}</ol></div></div>`};
+ACT.kctog=d=>{document.querySelectorAll('.kc').forEach(k=>{const on=k.dataset.c===d.c&&!k.classList.contains('open');k.classList.toggle('open',on);const b=k.querySelector('.kc-pl');if(b)b.setAttribute('aria-expanded',on)})};
+const _cat7=VIEWS.cat;
+VIEWS.cat=async function(){
+  if(S.user.role!=='admin'){
+    try{const[ls,qs,en]=await Promise.all([DB.list('lessons'),DB.list('questions'),DB.list('enroll')]);KCD={ch:{},nq:{},exp:{}};
+      ls.slice().sort((a,b)=>(a.order??a.ord??a.at??0)-(b.order??b.ord??b.at??0)).forEach(l=>(KCD.ch[l.courseId]=KCD.ch[l.courseId]||[]).push(l.title||l.name||'Chương'));
+      qs.forEach(q=>KCD.nq[q.courseId]=(KCD.nq[q.courseId]||0)+1);en.filter(e=>e.user===S.user.id).forEach(e=>KCD.exp[e.courseId]=e.exp||0)}catch(e){}
+  }
+  return _cat7.apply(this,arguments);
+};
 ACT.gologin=async()=>{if(PUB.tab!=='home'||!document.querySelector('input[name=user]'))await pubGo('home');const i=document.querySelector('input[name=user]');if(i){i.scrollIntoView({block:'center'});i.focus()}};
 async function loadLN(){LN={};try{(await DB.list('lessons')).forEach(l=>LN[l.courseId]=(LN[l.courseId]||0)+1)}catch(e){}}
 VIEWS.cat=async()=>{
@@ -1393,10 +1419,10 @@ function sheetExam(A){
   const cnt=()=>K.I.filter(v=>v!=null).length+K.II.filter(v=>/[ĐS]/.test(v)).length+K.III.filter(v=>norm(v)).length+Object.values(K.IV).filter(a=>a.some(v=>v!=null)).length;
   const save=()=>{A.updated=Date.now();A.answered=cnt();return DB.put('attempts',A.id,A)};
   const touch=()=>{if(!touch.t)touch.t=setTimeout(()=>{touch.t=0;save()},1500)};
-  const upd=()=>{const c=$('#cnt');if(c)c.textContent=`Đã trả lời ${cnt()}/${A.total}`};
+  const upd=()=>{const c=$('#cnt');if(c)c.textContent=`Đã trả lời ${cnt()}/${A.total}`;const g=document.querySelector('.kx-pg i');if(g)g.style.width=Math.round(cnt()/Math.max(1,A.total)*100)+'%'};
   const tick=()=>{const t=$('#tm');if(!t)return;if(!A.mins){t.textContent='Không giới hạn';t.style.fontSize='16px';return}const left=A.start+A.mins*60000-Date.now();t.textContent=mmss(left);if(left<=0){toast('Hết giờ, hệ thống tự nộp bài');submit()}};
   const draw=()=>{const el=$('#asw');if(!el)return;const st=el.scrollTop;
-    el.innerHTML=`<div class="ahd"><div class="timer" id="tm" style="margin:0;font-size:22px"></div><div style="display:flex;gap:8px"><button class="btn o sm" data-act="shexit">Lưu và thoát</button><button class="btn sm" data-act="shsubmit">Nộp bài</button></div></div><div class="mu sm" id="cnt" style="margin:8px 0"></div>
+    el.innerHTML=`<div class="ahd"><div class="timer" id="tm" style="margin:0;font-size:22px"></div><div style="display:flex;gap:8px"><button class="btn o sm" data-act="shexit">Lưu và thoát</button><button class="btn sm" data-act="shsubmit">Nộp bài</button></div></div><div class="mu sm" id="cnt" style="margin:8px 0 4px"></div><div class="kx-pg"><i></i></div>
     ${sh.nI?`<h3>Phần I</h3>${K.I.map((v,i)=>`<div class="ar"><b>${i+1}</b>${[0,1,2,3].map(k=>`<button class="ab ${v===k?'on':''}" data-act="shA" data-i="${i}" data-k="${k}">${'ABCD'[k]}</button>`).join('')}</div>`).join('')}`:''}
     ${sh.nII?`<h3>Phần II</h3>${K.II.map((v,i)=>`<div class="ar2"><b>Câu ${i+1}</b>${[0,1,2,3].map(j=>`<div class="ar"><span class="mono" style="width:30px">${'abcd'[j]})</span><button class="ab sq ${v[j]==='Đ'?'on':''}" data-act="shB" data-i="${i}" data-j="${j}" data-v="Đ">Đúng</button><button class="ab sq ${v[j]==='S'?'on':''}" data-act="shB" data-i="${i}" data-j="${j}" data-v="S">Sai</button></div>`).join('')}</div>`).join('')}`:''}
     ${sh.nIII?`<h3>Phần III</h3>${K.III.map((v,i)=>`<div class="ar"><b>${i+1}</b><input data-sh3="${i}" value="${esc(v)}" placeholder="Đáp số" autocomplete="off"></div>`).join('')}`:''}
@@ -2356,6 +2382,40 @@ VIEWS.rank=async()=>{
 };
 document.head.insertAdjacentHTML('beforeend',`<style>
 [data-act=ddl]{display:none!important}
+.sx{grid-template-columns:minmax(0,1fr) clamp(250px,22vw,300px);gap:10px;height:calc(100dvh - 56px)}
+.sx>.pdfbox{padding:0;border-radius:14px;overflow:auto;background:#fff}.sx>.pdfbox iframe,.sx>.pdfbox embed,.sx>.pdfbox object{width:100%;height:100%;min-height:100%;border:0;display:block}
+#asw{padding:10px 12px;border-radius:14px}#asw h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:14px 0 6px}
+#asw .ahd{top:-10px;padding:6px 0 8px}#asw .timer{font-size:20px!important}
+#asw .ar{gap:4px;margin-bottom:4px}#asw .ar b{width:24px;font-size:12px}
+#asw .ab{width:28px;height:28px;font-size:12px}#asw .ab.sq{height:26px;padding:0 9px;font-size:12px}
+#asw .ar2{padding:6px 8px;margin-bottom:6px;border-radius:10px}#asw .ar2>b{font-size:12px}
+#asw .ar input{height:30px;padding:0 8px;font-size:13px;min-width:0}
+.kx-pg{height:5px;border-radius:9px;background:var(--ln);overflow:hidden}.kx-pg i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#38bdf8,#10b981);transition:width .3s}
+@media(max-width:800px){.sx{grid-template-columns:1fr;height:auto}.sx>.pdfbox{height:68vh}#asw{max-height:none}}
+/* Thẻ môn học bật ra */
+.cg:has(.kc){align-items:start}
+.kc{--ac:hsl(var(--h) 62% 62%);position:relative;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:26px;background:var(--sf);border:1px solid color-mix(in srgb,var(--ac) 40%,var(--ln));box-shadow:var(--shadow);overflow:hidden}
+.kc-pl{position:absolute;top:14px;right:14px;z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid var(--ln);background:color-mix(in srgb,var(--sf) 82%,transparent);backdrop-filter:blur(6px);cursor:pointer;display:grid;place-items:center;color:var(--tx);transition:transform .45s cubic-bezier(.34,1.56,.64,1),background .2s}
+.kc-pl i{position:relative;width:14px;height:14px}.kc-pl i::before,.kc-pl i::after{content:"";position:absolute;left:0;right:0;top:6px;height:2px;border-radius:2px;background:currentColor}.kc-pl i::after{transform:rotate(90deg)}
+.kc.open .kc-pl{transform:rotate(135deg);background:color-mix(in srgb,var(--ac) 30%,var(--sf))}
+.kc-st{position:relative;height:230px;perspective:900px;transition:height .6s cubic-bezier(.34,1.3,.64,1)}.kc.open .kc-st{height:290px}
+.kc-im{position:absolute;left:50%;top:12px;width:60%;height:172px;border-radius:18px;overflow:hidden;border:1px solid color-mix(in srgb,#fff 24%,transparent);box-shadow:0 14px 34px #0006;background:var(--ln);transition:transform .65s cubic-bezier(.34,1.56,.64,1),opacity .4s;will-change:transform}
+.kc-im>*{width:100%;height:100%;object-fit:cover;display:block}
+.kc-im.a{transform:translate(-86%,26px) rotate(-5deg) scale(.9);z-index:1}.kc-im.b{transform:translate(-14%,26px) rotate(5deg) scale(.9);z-index:1}.kc-im.m{transform:translate(-50%,6px);z-index:2}
+.kc.open .kc-im.a{transform:translate(-104%,38px) rotate(-13deg) scale(.96)}.kc.open .kc-im.b{transform:translate(4%,38px) rotate(13deg) scale(.96)}.kc.open .kc-im.m{transform:translate(-50%,-6px) scale(1.08);z-index:3}
+.kc-lb{position:absolute;left:5%;right:5%;bottom:10px;z-index:4;height:112px;border-radius:20px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;color:#fff;background:linear-gradient(135deg,hsl(var(--h) 45% 52%/.92),hsl(var(--h) 38% 34%/.92));border:1px solid hsl(var(--h) 60% 72%/.7);box-shadow:0 12px 28px #0005;backdrop-filter:blur(6px);transform-origin:50% 100%;transition:transform .65s cubic-bezier(.34,1.3,.64,1),height .5s,opacity .4s}
+.kc-lb small{display:block;font-size:11px;letter-spacing:.14em;opacity:.8;margin-bottom:6px}.kc-lb b{font-size:19px;line-height:1.2}.kc-lb svg{opacity:.45;flex:none}
+.kc.open .kc-lb{transform:perspective(520px) rotateX(52deg) translateY(30px) scale(.98);height:92px;opacity:.95}
+.kc-hd{display:flex;justify-content:space-between;align-items:center;gap:10px}.kc-hd h3{margin:0;font-size:20px}
+.kc-cd{flex:none;padding:8px 14px;border-radius:99px;border:1px solid var(--ln);font-weight:800;color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.kc-ds{margin:0;color:var(--mu);font-size:16px}.kc-rl{display:block;height:3px;border-radius:3px;background:var(--ln)}
+.kc-mt{display:flex;flex-wrap:wrap;color:var(--mu);font-size:14px}.kc-mt span{padding:0 12px;border-left:1px solid var(--ln)}.kc-mt span:first-child{padding-left:0;border:0}
+.kc-act{display:flex;align-items:center;gap:18px}.kc-lk{background:none;border:0;color:#a78bfa;font-weight:700;font-size:16px;cursor:pointer;padding:6px 0}
+.kc-ch{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s cubic-bezier(.2,.9,.25,1);margin:0 -16px -16px}.kc.open .kc-ch{grid-template-rows:1fr;border-top:1px solid var(--ln);margin-top:4px}
+.kc-ch ol{list-style:none;margin:0;padding:0 16px;overflow:hidden;min-height:0}.kc.open .kc-ch ol{padding:12px 16px 16px}
+.kc-ch li{display:flex;align-items:center;gap:14px;padding:9px 0;opacity:0;transform:translateY(10px);transition:opacity .4s,transform .5s cubic-bezier(.34,1.56,.64,1);transition-delay:calc(var(--i)*60ms + 120ms)}
+.kc.open .kc-ch li{opacity:1;transform:none}.kc-ch li b{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:13px;color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,transparent)}
+@media(prefers-reduced-motion:reduce){.kc *,.kc{transition:none!important}}
 .rk-row,.cx-it,.rs-row{content-visibility:auto;contain-intrinsic-size:auto 68px}
 .md{background:linear-gradient(145deg,#ffffff88,#ffffff00 46%),radial-gradient(circle at 30% 25%,var(--a),var(--b) 55%,var(--c));box-shadow:inset 0 0 0 4px #ffffff77,inset 0 0 0 9px #00000020,0 10px 22px #0005}
 .md b{font-size:38px;text-shadow:0 2px 5px #0007,0 0 1px #fff8}
