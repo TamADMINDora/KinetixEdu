@@ -672,9 +672,9 @@ const LS={
 let KXA=null;
 async function fsInit(cfg){
   const V='10.12.2',[a,f,au]=await Promise.all(['app','firestore','auth'].map(n=>import(`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`)));
-  const app=a.initializeApp(/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)?{...cfg,authDomain:location.hostname}:cfg),db=(()=>{try{return f.initializeFirestore(app,{localCache:f.persistentLocalCache({tabManager:f.persistentMultipleTabManager()})})}catch(e){return f.getFirestore(app)}})();KXA={au,auth:au.getAuth(app)};const L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  const app=a.initializeApp(/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)?{...cfg,authDomain:location.hostname}:cfg),db=f.getFirestore(app);KXA={au,auth:au.getAuth(app)};const L=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   /* Bộ nhớ đệm: mỗi bảng chỉ tải 1 lần, sau đó Firestore tự đẩy phần thay đổi */
-  const C={},live=c=>{if(!C[c]){const e=C[c]={};e.p=new Promise((ok,no)=>f.onSnapshot(f.collection(db,c),{includeMetadataChanges:true},s=>{e.s=s;if(!s.metadata.fromCache||!s.empty)ok()},x=>{delete C[c];no(x)}))}return C[c].p.then(()=>C[c].s)};
+  const C={},live=c=>{if(!C[c]){const e=C[c]={};e.p=new Promise((ok,no)=>{setTimeout(()=>{if(e.s)ok()},6000);f.onSnapshot(f.collection(db,c),{includeMetadataChanges:true},s=>{e.s=s;if(!s.metadata.fromCache)ok()},x=>{delete C[c];no(x)})})}return C[c].p.then(()=>C[c].s)};
   return{get:async(c,id)=>{const d=await f.getDoc(f.doc(db,c,id));return d.exists()?d.data():null},watchOne:(c,id,cb)=>f.onSnapshot(f.doc(db,c,id),d=>cb(d.exists()?d.data():null)),list:async c=>['docfiles','pdfs'].includes(c)?L(await f.getDocs(f.collection(db,c))):L(await live(c)),put:(c,id,o)=>{if(c!=='enroll'||!o.codeId)return f.setDoc(f.doc(db,c,id),{...o,id});const w=f.writeBatch(db);w.set(f.doc(db,c,id),{...o,id});w.update(f.doc(db,'codes',o.codeId),{usedBy:o.user,usedAt:Date.now()});return w.commit()},del:(c,id)=>f.deleteDoc(f.doc(db,c,id)),watch:(c,cb)=>f.onSnapshot(f.collection(db,c),s=>cb(L(s)))};
 }
 let DB=LS,MODE='Lưu cục bộ trong trình duyệt',PID='';
@@ -920,6 +920,7 @@ const courseCard=(c,mode)=>{
   <p class="kc-ds">${esc(c.desc||'')}</p><i class="kc-rl"></i>
   <div class="kc-mt"><span>${ch.length} chương</span><span>${nq} câu hỏi</span><span>${third}</span></div>${act}
   <div class="kc-ch"><ol>${ch.map((n,i)=>`<li style="--i:${i}"><b>${i+1}</b><span>${esc(n)}</span></li>`).join('')||'<li class="mu">Chưa có chương nào</li>'}</ol></div></div>`};
+document.addEventListener('click',e=>{const k=e.target.closest&&e.target.closest('.kc');if(!k||e.target.closest('button,a,input,select,textarea,form,.kc-ch'))return;ACT.kctog({c:k.dataset.c})});
 ACT.kctog=d=>{document.querySelectorAll('.kc').forEach(k=>{const on=k.dataset.c===d.c&&!k.classList.contains('open');k.classList.toggle('open',on);const b=k.querySelector('.kc-pl');if(b)b.setAttribute('aria-expanded',on)})};
 const _cat7=VIEWS.cat;
 VIEWS.cat=async function(){
@@ -2394,6 +2395,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(max-width:800px){.sx{grid-template-columns:1fr;height:auto}.sx>.pdfbox{height:68vh}#asw{max-height:none}}
 /* Thẻ môn học bật ra */
 .cg:has(.kc){align-items:start}
+.kc{cursor:pointer}.kc-ch{cursor:default}
 .kc{--ac:hsl(var(--h) 62% 62%);position:relative;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:26px;background:var(--sf);border:1px solid color-mix(in srgb,var(--ac) 40%,var(--ln));box-shadow:var(--shadow);overflow:hidden}
 .kc-pl{position:absolute;top:14px;right:14px;z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid var(--ln);background:color-mix(in srgb,var(--sf) 82%,transparent);backdrop-filter:blur(6px);cursor:pointer;display:grid;place-items:center;color:var(--tx);transition:transform .45s cubic-bezier(.34,1.56,.64,1),background .2s}
 .kc-pl i{position:relative;width:14px;height:14px}.kc-pl i::before,.kc-pl i::after{content:"";position:absolute;left:0;right:0;top:6px;height:2px;border-radius:2px;background:currentColor}.kc-pl i::after{transform:rotate(90deg)}
