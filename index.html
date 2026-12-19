@@ -919,7 +919,7 @@ const courseCard=(c,mode)=>{
   <div class="kc-hd"><h3>${esc(c.name)}</h3><span class="kc-cd">${esc(c.code||kcCode(c.name))}</span></div>
   <p class="kc-ds">${esc(c.desc||'')}</p><i class="kc-rl"></i>
   <div class="kc-mt"><span>${ch.length} chương</span><span>${nq} câu hỏi</span><span>${third}</span></div>${act}
-  <div class="kc-ch"><ol>${ch.map((n,i)=>`<li style="--i:${i}"><b>${i+1}</b><span>${esc(n)}</span></li>`).join('')||'<li class="mu">Chưa có chương nào</li>'}</ol></div></div>`};
+  <div class="kc-ch"><ol>${ch.map((n,i)=>`<li style="--i:${i}"><b>${i+1}</b><span>${esc(n)}</span></li>`).join('')||'<li class="mu">Đang tải danh sách chương...</li>'}</ol></div></div>`};
 document.addEventListener('click',e=>{const k=e.target.closest&&e.target.closest('.kc');if(!k||e.target.closest('button,a,input,select,textarea,form,.kc-ch'))return;ACT.kctog({c:k.dataset.c})});
 ACT.kctog=d=>{document.querySelectorAll('.kc').forEach(k=>{const on=k.dataset.c===d.c&&!k.classList.contains('open');k.classList.toggle('open',on);const b=k.querySelector('.kc-pl');if(b)b.setAttribute('aria-expanded',on)})};
 const _cat7=VIEWS.cat;
@@ -2440,6 +2440,24 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .rk-pt2{min-width:54px;text-align:right;font-size:18px}.rk-me{text-align:center;margin-bottom:14px}
 @media(max-width:640px){.rk-pod{grid-template-columns:1fr;}.rk-p.p1{order:-1}.hide-s{display:none}.rk-row{flex-wrap:wrap}}
 </style>`);
+/* Điền danh sách chương và số liệu cho thẻ môn học, độc lập với cách trang được mở */
+let kcBusy=false;
+async function kcHydrate(){
+  if(kcBusy||!S.user)return;const cards=[...document.querySelectorAll('.kc:not([data-hy])')];if(!cards.length)return;kcBusy=true;
+  try{
+    const[ls,qs,en]=await Promise.all(['lessons','questions','enroll'].map(x=>DB.list(x).catch(()=>[]))),ch={},nq={},ex={};
+    ls.slice().sort((a,b)=>(a.order??a.ord??a.at??0)-(b.order??b.ord??b.at??0)).forEach(l=>(ch[l.courseId]=ch[l.courseId]||[]).push(l.title||l.name||'Chương'));
+    qs.forEach(q=>nq[q.courseId]=(nq[q.courseId]||0)+1);en.filter(e=>e.user===S.user.id).forEach(e=>ex[e.courseId]=e.exp||0);
+    cards.forEach(k=>{
+      const id=k.dataset.c,names=ch[id]||[],ol=k.querySelector('.kc-ch ol'),sp=k.querySelectorAll('.kc-mt span');k.dataset.hy='1';
+      if(ol)ol.innerHTML=names.map((n,i)=>`<li style="--i:${i}"><b>${i+1}</b><span>${esc(n)}</span></li>`).join('')||'<li class="mu">Chưa có chương nào</li>';
+      if(sp[0])sp[0].textContent=names.length+' chương';if(sp[1])sp[1].textContent=(nq[id]||0)+' câu hỏi';
+      if(sp[2]&&k.querySelector('[data-act=enter]')){const e=ex[id];sp[2].textContent=e?'Còn '+Math.max(0,Math.ceil((e-Date.now())/864e5))+' ngày':'Không giới hạn'}
+    });
+  }catch(e){}
+  kcBusy=false;
+}
+{let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(kcHydrate,40)}).observe(document.body,{childList:true,subtree:true})}
 boot();
 </script>
 </body>
