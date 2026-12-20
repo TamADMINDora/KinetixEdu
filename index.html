@@ -913,7 +913,7 @@ const courseCard=(c,mode)=>{
     third=mode==='join'?'Cần mã kích hoạt':exp?`Còn ${left} ngày`:'Không giới hạn',
     act=mode==='join'?`<form class="jf" data-f="catjoin" data-c="${c.id}"><input name="code" required placeholder="Nhập mã kích hoạt" class="mono" aria-label="Mã kích hoạt"><button class="btn">Tham gia</button></form>`
       :`<div class="kc-act"><button class="btn" data-act="enter" data-c="${c.id}">Vào học</button><button class="kc-lk" data-act="kprac" data-c="${c.id}">Luyện tập</button></div>`;
-  return`<div class="kc" data-c="${c.id}" style="--h:${kcHue(c.name)}"><button class="kc-pl" data-act="kctog" data-c="${c.id}" aria-label="Xem chương" aria-expanded="false"><i></i></button>
+  return`<div class="kc" data-c="${c.id}" style="--h:${kcHue(c.name)}${/^#[0-9a-f]{6}$/i.test(c.color||'')?`;--ac:${c.color};--l1:color-mix(in srgb,${c.color} 80%,#fff);--l2:color-mix(in srgb,${c.color} 55%,#000)`:''}"><button class="kc-pl" data-act="kctog" data-c="${c.id}" aria-label="Xem chương" aria-expanded="false"><i></i></button>
   <div class="kc-st"><div class="kc-im a">${cover(c)}</div><div class="kc-im b">${cover(c)}</div><div class="kc-im m">${cover(c)}</div>
   <div class="kc-lb"><div><small>HÀNH TRÌNH TRI THỨC</small><b>${esc(c.name)}</b></div><svg viewBox="0 0 48 48" width="46" height="46" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 42V6M12 8c8-4 12 4 22 0v18c-10 4-14-4-22 0"/></svg></div></div>
   <div class="kc-hd"><h3>${esc(c.name)}</h3><span class="kc-cd">${esc(c.code||kcCode(c.name))}</span></div>
@@ -1019,13 +1019,22 @@ document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||!t.
 /* ===== Mô-đun 2: Bài ôn tập & mã kích hoạt 1 lần đa điều kiện ===== */
 VIEWS.courses=async()=>{
   const cs=await DB.list('courses'),qs=await DB.list('questions'),ls=await DB.list('lessons');window.CC=Object.fromEntries(cs.map(c=>[c.id,c]));
-  $('#main').innerHTML=`<h1>Bài ôn luyện</h1><form class="card" data-f="course" id="cf"><input type="hidden" name="cid"><div class="fg"><div><label>Tên bài ôn tập</label><input name="name" required></div><div><label>Mô tả</label><input name="desc"></div><div><label>Ảnh bìa (tải ảnh lên; để trống sẽ tự tạo ảnh mặc định)</label><input name="img" type="file" accept="image/*"></div></div>
+  $('#main').innerHTML=`<h1>Bài ôn luyện</h1><form class="card" data-f="course" id="cf"><input type="hidden" name="cid"><div class="fg"><div><label>Tên bài ôn tập</label><input name="name" required></div><div><label>Mô tả</label><input name="desc"></div><div><label>Ảnh bìa (tải ảnh lên; để trống sẽ tự tạo ảnh mặc định)</label><input name="img" type="file" accept="image/*"></div></div><div class="fg"><div><label>Chữ viết tắt trên thẻ (tối đa 6 ký tự; để trống sẽ tự tạo)</label><input name="code" maxlength="6" placeholder="Ví dụ: LSĐ"></div><div><label>Màu chủ đạo của thẻ</label><div style="display:flex;gap:12px;align-items:center"><input name="color" type="color" value="#6366f1" style="width:64px;padding:2px;height:40px"><label style="display:flex;gap:6px;align-items:center;color:var(--tx);margin:0"><input type="checkbox" name="autoc" checked style="width:auto"> Tự chọn theo tên môn</label></div></div></div>
   <div class="fg"><div><label>Số câu phần I (nhiều lựa chọn)</label><input name="n1" type="number" min="0" value="12"></div><div><label>Số câu phần II (đúng/sai)</label><input name="n2" type="number" min="0" value="4"></div><div><label>Số câu phần III (trả lời ngắn)</label><input name="n3" type="number" min="0" value="6"></div><div><label>Thời gian làm bài (phút)</label><input name="mins" type="number" min="1" value="50"></div></div><label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin-bottom:12px"><input type="checkbox" name="shufo" style="width:auto"> Xáo trộn thứ tự đáp án A–D trong từng câu khi làm đề tổng hợp, luyện tập toàn bộ và chơi</label><div style="display:flex;gap:10px"><button class="btn" id="csub">Tạo bài ôn tập</button><button type="button" class="btn o" data-act="creset">Hủy sửa</button></div></form>
   <div class="card">${cs.length?`<table><tr><th>Bài ôn tập</th><th>Đề tổng hợp</th><th>Ngân hàng</th><th></th></tr>${cs.map(c=>{const n=p=>qs.filter(q=>q.courseId===c.id&&q.part===p).length;return`<tr><td><div style="display:flex;gap:10px;align-items:center"><div class="th">${cover(c)}</div><div><b>${esc(c.name)}</b><div class="mu sm">${esc(c.desc)}</div><label class="btn o sm" style="display:inline-block;margin:4px 0 0;cursor:pointer;color:var(--tx)">Đổi ảnh<input type="file" accept="image/*" data-cid="${c.id}" hidden></label></div></div></td><td class="mono">${c.n1}/${c.n2}/${c.n3}, ${c.mins} phút</td><td class="mono">${n(1)}/${n(2)}/${n(3)}</td><td style="white-space:nowrap"><button class="btn b sm" data-act="lof" data-c="${c.id}">Bài học (${ls.filter(l=>l.courseId===c.id).length})</button> <button class="btn o sm" data-act="cedit" data-i="${c.id}">Sửa</button> <button class="btn r sm" data-act="del" data-c="courses" data-i="${c.id}">Xóa</button></td></tr>`}).join('')}</table>`:'<p class="mu">Chưa có bài ôn tập nào.</p>'}</div>`;
 };
-ACT.cedit=d=>{const c=CC[d.i],e=$('#cf').elements;e.cid.value=c.id;e.name.value=c.name;e.desc.value=c.desc||'';e.n1.value=c.n1;e.n2.value=c.n2;e.n3.value=c.n3;e.mins.value=c.mins;e.shufo.checked=!!c.shufo;$('#csub').textContent='Lưu thay đổi';$('#cf').scrollIntoView({block:'center'})};
+ACT.cedit=d=>{const c=CC[d.i],e=$('#cf').elements;e.cid.value=c.id;e.name.value=c.name;e.desc.value=c.desc||'';e.n1.value=c.n1;e.n2.value=c.n2;e.n3.value=c.n3;e.mins.value=c.mins;e.shufo.checked=!!c.shufo;e.code.value=c.code||'';e.color.value=c.color||'#6366f1';e.autoc.checked=!c.color;$('#csub').textContent='Lưu thay đổi';$('#cf').scrollIntoView({block:'center'})};
+const _courses9=VIEWS.courses;
+VIEWS.courses=async function(){
+  await _courses9.apply(this,arguments);const f=$('#cf');if(!f||S.v!=='courses')return;
+  f.insertAdjacentHTML('afterend','<div class="card"><h3>Xem trước thẻ môn học</h3><div id="kcprev"></div></div>');
+  let url='';const draw=()=>{const e=f.elements,old=CC[e.cid.value]||{},fl=e.img.files&&e.img.files[0];if(fl){if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(fl)}
+    const c={id:'prev',name:e.name.value||'Tên bài ôn',desc:e.desc.value,code:e.code.value.trim(),img:fl?url:old.img||'',color:e.autoc.checked?'':e.color.value};
+    const w=$('#kcprev');w.innerHTML=courseCard(c,'in');const k=w.firstElementChild;k.classList.add('kc-pv','open');k.dataset.hy='1';k.querySelector('.kc-mt').innerHTML='<span>Số chương</span><span>Số câu hỏi</span><span>Hạn dùng</span>';k.querySelector('.kc-ch ol').innerHTML='<li style="--i:0"><b>1</b><span>Tên chương mẫu</span></li><li style="--i:1"><b>2</b><span>Chương tiếp theo</span></li>'};
+  f.addEventListener('input',draw);f.addEventListener('change',draw);f.addEventListener('reset',()=>setTimeout(draw));draw();
+};
 ACT.creset=()=>{$('#cf').reset();$('#cf').elements.cid.value='';$('#csub').textContent='Tạo bài ôn tập'};
-FORM.course=async(f,d)=>{const old=d.cid&&CC[d.cid],id=d.cid||uid();let img=old&&old.img||'';if(d.img&&d.img.size){try{img=await resizeImg(d.img)}catch(e){return toast('Không đọc được ảnh')}}await DB.put('courses',id,{...(old||{}),name:d.name.trim(),desc:d.desc.trim(),img,n1:+d.n1,n2:+d.n2,n3:+d.n3,mins:+d.mins,shufo:!!d.shufo});toast(old?'Đã cập nhật':'Đã tạo bài ôn tập');go('courses')};
+FORM.course=async(f,d)=>{const old=d.cid&&CC[d.cid],id=d.cid||uid();let img=old&&old.img||'';if(d.img&&d.img.size){try{img=await resizeImg(d.img)}catch(e){return toast('Không đọc được ảnh')}}await DB.put('courses',id,{...(old||{}),name:d.name.trim(),desc:d.desc.trim(),img,code:(d.code||'').trim().slice(0,6),color:d.autoc?'':(d.color||''),n1:+d.n1,n2:+d.n2,n3:+d.n3,mins:+d.mins,shufo:!!d.shufo});toast(old?'Đã cập nhật':'Đã tạo bài ôn tập');go('courses')};
 
 /* >>> ĐIỀN GMAIL ADMIN Ở ĐÂY (viết thường, có thể nhiều Gmail). Rules trong Cài đặt sẽ tự lấy đúng Gmail này. <<< */
 /* >>> DÁN "Web client ID" CỦA GOOGLE VÀO ĐÂY để đăng nhập được trên điện thoại (xem hướng dẫn). Để trống thì dùng cách cũ. <<< */
@@ -1304,7 +1313,7 @@ VIEWS.ips=async()=>{
 VIEWS.acc=()=>{
   $('#main').innerHTML=`<h1>Tài khoản của tôi</h1>${S.user.mustChange?'<div class="card bad">Bạn cần đặt mật khẩu mới trước khi tiếp tục sử dụng.</div>':''}
   <details class="card" style="max-width:440px" ${S.user.mustChange?'open':''}><summary><b>Đổi mật khẩu</b></summary><form data-f="pw" style="margin-top:12px"><div style="display:grid;gap:12px;margin-bottom:14px"><div><label>Mật khẩu hiện tại</label><input name="old" type="password" required autocomplete="current-password"></div><div><label>Mật khẩu mới (từ 6 ký tự)</label><input name="new" type="password" required minlength="6" autocomplete="new-password"></div><div><label>Nhập lại mật khẩu mới</label><input name="new2" type="password" required minlength="6" autocomplete="new-password"></div></div><button class="btn">Đổi mật khẩu</button></form></details>
-  <div class="card mu sm" style="max-width:440px">Tên đăng nhập: <b class="mono">${esc(S.user.id)}</b>. Nếu quên mật khẩu, hãy nhờ quản trị viên đặt lại.</div>`;
+  <div class="card mu sm" style="max-width:440px">Tên đăng nhập: <b class="mono">${esc(S.user.email||S.user.id)}</b>. Nếu quên mật khẩu, hãy nhờ quản trị viên đặt lại.</div>`;
 };
 FORM.pw=async(f,d)=>{
   if(d.new!==d.new2)return toast('Hai mật khẩu mới không khớp');
@@ -2332,23 +2341,6 @@ ACT.delold=async()=>{
   if(err==='permission-denied')alert('Firebase từ chối xóa. Gmail đăng nhập hiện tại chưa khớp Gmail admin trong Rules. Hãy kiểm tra dòng "request.auth.token.email in [...]" trong Rules và ADMIN_EMAILS trong index.html, sau đó Publish lại và tải lại trang.');
   go('users');
 };
-/* ===== Hiển thị Gmail thay cho dãy ký tự trong các bảng ===== */
-{
-  let busy=false;
-  const run=async()=>{
-    if(busy)return;busy=true;
-    try{
-      const em={};(await DB.list('users')).forEach(u=>{if(u.email)em[u.id]=u.email});
-      document.querySelectorAll('#main td,#main th+td').forEach(td=>{
-        if(td.children.length||td.dataset.uid)return;
-        const t=td.textContent.trim(),m=em[t];
-        if(m){td.dataset.uid=t;td.title=t;td.textContent=m}
-      });
-    }catch(e){}
-    busy=false;
-  };
-  let tm;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(run,60)}).observe(document.body,{childList:true,subtree:true});
-}
 ACT.ipseen=async d=>{const c=(await DB.get('settings','ipseen').catch(()=>null))||{};c[d.u]=Date.now();await DB.put('settings','ipseen',c);go('ips')};
 ACT.ipclean=async()=>{
   const ids=new Set((await DB.list('users')).map(u=>u.id)),o=(await DB.list('logins')).filter(l=>!ids.has(l.user));
@@ -2395,7 +2387,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(max-width:800px){.sx{grid-template-columns:1fr;height:auto}.sx>.pdfbox{height:68vh}#asw{max-height:none}}
 /* Thẻ môn học bật ra */
 .cg:has(.kc){align-items:start}
-.kc{cursor:pointer}.kc-ch{cursor:default}
+.kc{cursor:pointer}.kc-ch{cursor:default}.kc-pv .kc-act,.kc-pv .jf,.kc-pv .kc-pl{pointer-events:none}.kc-pv{max-width:370px}.kc-lb small{font-weight:600}.kc-st::before{content:"";position:absolute;inset:auto 10% 0 10%;height:46%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--ac) 38%,transparent),transparent);filter:blur(14px);z-index:0}
 .kc{--ac:hsl(var(--h) 62% 62%);position:relative;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:26px;background:var(--sf);border:1px solid color-mix(in srgb,var(--ac) 40%,var(--ln));box-shadow:var(--shadow);overflow:hidden}
 .kc-pl{position:absolute;top:14px;right:14px;z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid var(--ln);background:color-mix(in srgb,var(--sf) 82%,transparent);backdrop-filter:blur(6px);cursor:pointer;display:grid;place-items:center;color:var(--tx);transition:transform .45s cubic-bezier(.34,1.56,.64,1),background .2s}
 .kc-pl i{position:relative;width:14px;height:14px}.kc-pl i::before,.kc-pl i::after{content:"";position:absolute;left:0;right:0;top:6px;height:2px;border-radius:2px;background:currentColor}.kc-pl i::after{transform:rotate(90deg)}
@@ -2405,7 +2397,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .kc-im>*{width:100%;height:100%;object-fit:cover;display:block}
 .kc-im.a{transform:translate(-86%,26px) rotate(-5deg) scale(.9);z-index:1}.kc-im.b{transform:translate(-14%,26px) rotate(5deg) scale(.9);z-index:1}.kc-im.m{transform:translate(-50%,6px);z-index:2}
 .kc.open .kc-im.a{transform:translate(-104%,38px) rotate(-13deg) scale(.96)}.kc.open .kc-im.b{transform:translate(4%,38px) rotate(13deg) scale(.96)}.kc.open .kc-im.m{transform:translate(-50%,-6px) scale(1.08);z-index:3}
-.kc-lb{position:absolute;left:5%;right:5%;bottom:10px;z-index:4;height:112px;border-radius:20px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;color:#fff;background:linear-gradient(135deg,hsl(var(--h) 45% 52%/.92),hsl(var(--h) 38% 34%/.92));border:1px solid hsl(var(--h) 60% 72%/.7);box-shadow:0 12px 28px #0005;backdrop-filter:blur(6px);transform-origin:50% 100%;transition:transform .65s cubic-bezier(.34,1.3,.64,1),height .5s,opacity .4s}
+.kc-lb{position:absolute;left:5%;right:5%;bottom:10px;z-index:4;height:112px;border-radius:20px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;color:#fff;background:linear-gradient(135deg,var(--l1,hsl(var(--h) 45% 52%/.92)),var(--l2,hsl(var(--h) 38% 34%/.92)));border:1px solid color-mix(in srgb,var(--ac) 70%,#fff);box-shadow:0 12px 28px #0005;backdrop-filter:blur(6px);transform-origin:50% 100%;transition:transform .65s cubic-bezier(.34,1.3,.64,1),height .5s,opacity .4s}
 .kc-lb small{display:block;font-size:11px;letter-spacing:.14em;opacity:.8;margin-bottom:6px}.kc-lb b{font-size:19px;line-height:1.2}.kc-lb svg{opacity:.45;flex:none}
 .kc.open .kc-lb{transform:perspective(520px) rotateX(52deg) translateY(30px) scale(.98);height:92px;opacity:.95}
 .kc-hd{display:flex;justify-content:space-between;align-items:center;gap:10px}.kc-hd h3{margin:0;font-size:20px}
@@ -2457,7 +2449,20 @@ async function kcHydrate(){
   }catch(e){}
   kcBusy=false;
 }
-{let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(kcHydrate,40)}).observe(document.body,{childList:true,subtree:true})}
+/* Gmail thay cho mã ký tự (mọi trang, mọi tài khoản) và điền thẻ môn học */
+{
+  let tm=0,emap={};const ID=/^[A-Za-z0-9]{20,36}$/;
+  const swap=async()=>{
+    tm=0;
+    try{emap={};(await DB.list('users')).forEach(u=>{if(u.email)emap[u.id]=u.email})}catch(e){}
+    if(S.user&&S.user.email)emap[S.user.id]=S.user.email;
+    const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const v=n.nodeValue.trim();return v.length>=20&&v.length<=36&&ID.test(v)&&emap[v]?1:3}}),hit=[];
+    while(w.nextNode())hit.push(w.currentNode);
+    hit.forEach(n=>{const v=n.nodeValue.trim(),p=n.parentElement;if(p&&!p.dataset.uid){p.dataset.uid=v;p.title=v}n.nodeValue=emap[v]});
+    kcHydrate();
+  };
+  new MutationObserver(()=>{if(!tm)tm=setTimeout(swap,80)}).observe(document.body,{childList:true,subtree:true});
+}
 boot();
 </script>
 </body>
