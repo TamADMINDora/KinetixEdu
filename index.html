@@ -2375,6 +2375,14 @@ VIEWS.rank=async()=>{
 };
 document.head.insertAdjacentHTML('beforeend',`<style>
 [data-act=ddl]{display:none!important}
+/* Huy chương vàng: ánh vàng mờ dần, không chớp tắt */
+@keyframes kxg{0%,100%{box-shadow:inset 0 0 0 4px #ffffff77,inset 0 0 0 9px #00000020,0 10px 22px #0005,0 0 0 0 rgba(253,224,71,0)}50%{box-shadow:inset 0 0 0 4px #ffffffaa,inset 0 0 0 9px #00000010,0 10px 22px #0005,0 0 38px 8px rgba(253,224,71,.62)}}
+@keyframes kxs{0%,100%{opacity:0;transform:scale(.85)}50%{opacity:.95;transform:scale(1)}}
+.md.t3.on,.md.sp.on{animation:kxg 4.2s ease-in-out infinite}
+.md.t3.on::before,.md.sp.on::before{animation:kxs 4.2s ease-in-out infinite}
+/* Sửa lỗi: huy chương nổi bị phóng to méo khi chuyển động (mất scale .62) */
+@keyframes kxf{0%,100%{transform:scale(.62) translateY(0)}50%{transform:scale(.62) translateY(-19px)}}
+@media(prefers-reduced-motion:reduce){.md,.md::before,.md svg{animation:none!important}}
 .sx{grid-template-columns:minmax(0,1fr) clamp(250px,22vw,300px);gap:10px;height:calc(100dvh - 56px)}
 .sx>.pdfbox{padding:0;border-radius:14px;overflow:auto;background:#fff}.sx>.pdfbox iframe,.sx>.pdfbox embed,.sx>.pdfbox object{width:100%;height:100%;min-height:100%;border:0;display:block}
 #asw{padding:10px 12px;border-radius:14px}#asw h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:14px 0 6px}
